@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Pollos RR&amp;J">
+  <circle cx="48" cy="48" r="46" fill="#D9480F"/>
+  <circle cx="48" cy="48" r="46" fill="none" stroke="#F2A71B" stroke-width="4"/>
+  <text x="48" y="45" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="#FFF8F0">RR</text>
+  <text x="48" y="68" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="#F2A71B">&amp;J</text>
+</svg>

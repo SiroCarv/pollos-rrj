@@ -1,0 +1,105 @@
+:root {
+    --naranja: #D9480F;
+    --naranja-osc: #B83A0A;
+    --espresso: #2A1A14;
+    --dorado: #F2A71B;
+    --crema: #FFF8F0;
+    --gris: #6B5B53;
+    --borde: #E6D9CE;
+    --error-bg: #FDECEA;
+    --error-tx: #9B1C1C;
+    --ok-bg: #E8F5E9;
+    --ok-tx: #1B5E20;
+    --info-bg: #FFF4DB;
+    --info-tx: #7A4B00;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--crema);
+    color: var(--espresso);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 { margin: 0; line-height: 1.15; }
+
+/* ---------- Botones ---------- */
+.boton {
+    display: inline-block;
+    border: 0;
+    border-radius: 10px;
+    padding: 12px 20px;
+    background: var(--naranja);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background .15s, transform .05s;
+}
+.boton:hover { background: var(--naranja-osc); }
+.boton:active { transform: translateY(1px); }
+.boton:disabled { opacity: .7; cursor: progress; }
+.boton:focus-visible, input:focus-visible {
+    outline: 3px solid var(--dorado);
+    outline-offset: 2px;
+}
+.boton--claro { background: transparent; color: var(--espresso); border: 1.5px solid var(--borde); padding: 8px 14px; }
+.boton--claro:hover { background: #fff; border-color: var(--naranja); color: var(--naranja); }
+
+/* ---------- Avisos ---------- */
+.aviso { padding: 11px 14px; border-radius: 10px; margin: 16px 0 4px; font-size: .95rem; border: 1px solid transparent; }
+.aviso--error { background: var(--error-bg); color: var(--error-tx); border-color: #F5C2BE; }
+.aviso--ok    { background: var(--ok-bg);    color: var(--ok-tx);    border-color: #BFE0C2; }
+.aviso--info  { background: var(--info-bg);  color: var(--info-tx);  border-color: #F6DDA2; }
+
+/* ---------- Panel ---------- */
+.barra {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    background: var(--espresso); color: var(--crema);
+    padding: 12px clamp(16px, 4vw, 40px);
+}
+.barra__marca { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+.barra__usuario { display: flex; align-items: center; gap: 12px; }
+.barra__usuario form { margin: 0; }
+.barra .boton--claro { color: var(--crema); border-color: #5b4338; }
+.barra .boton--claro:hover { background: rgba(255,255,255,.08); color: var(--dorado); border-color: var(--dorado); }
+.barra__datos { display: flex; flex-direction: column; line-height: 1.2; text-align: right; }
+.barra__datos small { color: #E3C9A7; }
+.avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--dorado); color: var(--espresso); font-weight: 800;
+}
+
+.panel { max-width: 1040px; margin: 0 auto; padding: 36px clamp(16px, 4vw, 40px) 60px; }
+.panel h1 { font-size: 2rem; }
+.panel__sub { color: var(--gris); margin: 6px 0 18px; }
+
+.modulos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 22px; }
+.modulo {
+    background: #fff; border: 1px solid var(--borde); border-left: 5px solid var(--naranja);
+    border-radius: 14px; padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 6px;
+}
+.modulo h2 { font-size: 1.15rem; }
+.modulo p { margin: 0; color: var(--gris); font-size: .94rem; flex: 1; }
+.modulo--pronto { border-left-color: var(--dorado); }
+.etiqueta {
+    align-self: flex-start; margin-top: 8px;
+    font-size: .76rem; font-weight: 700; letter-spacing: .3px; text-transform: uppercase;
+    background: #FFF1D6; color: #7A4B00; padding: 3px 9px; border-radius: 999px;
+}
+
+/* ---------- Error ---------- */
+.pagina-error { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 24px; }
+.pagina-error h1 { font-size: 4rem; color: var(--naranja); }
+.pagina-error p { color: var(--gris); margin: 0 0 8px; }
+
+@media (max-width: 860px) {
+    .barra__datos { display: none; }
+}
