@@ -159,16 +159,29 @@ Con esto tiene las mismas tablas y los mismos usuarios que tú, sin importar arc
 | Migración y `LoginSeeder` | Crean las tablas y los datos de prueba, iguales para todo el equipo |
 | `@csrf` en los formularios | Protección CSRF de Laravel |
 
-## Sprints 1 a 4 (pedidos, cocina, caja, compras y reportes)
+## Sprints 1 a 4 (panel web + API para la app Kotlin)
+
+Laravel tiene **dos partes separadas**:
+
+- **Panel web** (Blade + sesión, solo la propietaria): `/login`, `/panel`, `/compras`, `/reportes/platos`, `/reportes/horas`, `/usuarios`.
+- **API JSON** (token Bearer, sin vistas) que consume la app Kotlin: `/api/login`, `/api/menu`, `/api/pedidos`, `/api/cocina`, `/api/caja`. La cajera y la cocina trabajan solo desde la app.
 
 Después de copiar los archivos nuevos del proyecto, ejecutar en la carpeta `pollosrrj`:
 
 ```bash
 composer dump-autoload          # carga app/helpers.php
-php artisan migrate:fresh --seed   # recrea las tablas y carga menú, tarifas y usuarios de prueba (borra los datos)
+php artisan migrate:fresh --seed   # recrea las tablas (incluye token_acceso) y carga menú, tarifas y usuarios de prueba (borra los datos)
 php artisan db:seed --class=DemoSeeder   # opcional: datos de demostración para los reportes
-php artisan test                # 31 pruebas
+php artisan test                # 46 pruebas
 ```
 
 Usuarios de prueba (clave `Rrj2026*`): `admin` (propietaria, con los tres roles), `caja1` (cajera) y `cocina1` (cocina).
-Roles: Propietaria, Cajera y Cocina. Rutas principales: `/pedidos/nuevo`, `/pedidos`, `/cocina`, `/caja`, `/compras`, `/reportes/platos`, `/reportes/horas`, `/usuarios`.
+
+Para probar la app Kotlin con el emulador, el servidor debe escuchar en todas las interfaces:
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+# En el emulador de Android Studio, el PC se ve como http://10.0.2.2:8000/api/
+```
+
+Si se usa Laragon (`pollosrrj.test`), el emulador no resuelve ese nombre: usar la IP del PC en la red (`ipconfig`) o `php artisan serve`.
