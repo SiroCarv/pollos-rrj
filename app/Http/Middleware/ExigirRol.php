@@ -17,7 +17,7 @@ class ExigirRol
         $usuario = $request->user();
 
         if (! $usuario || ! $usuario->tieneRol(...$roles)) {
-            abort(403);
+            abort(403, 'Su usuario no tiene permiso para esta función.');
         }
 
         return $next($request);
