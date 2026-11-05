@@ -52,23 +52,24 @@ class LoginTest extends TestCase
         $this->get('/panel')
             ->assertOk()
             ->assertSee('Usuarios y roles')
-            ->assertSee('Pedidos')
-            ->assertSee('Reportes');
+            ->assertSee('Nuevo pedido')
+            ->assertSee('Cola de cocina')
+            ->assertSee('Caja y arqueo');
     }
 
     public function test_cada_rol_ve_solo_sus_modulos(): void
     {
         $this->ingresar('caja1');
         $this->get('/panel')->assertOk()
-            ->assertSee('Pedidos')->assertSee('Caja y arqueo')
-            ->assertDontSee('Usuarios y roles')->assertDontSee('Reportes');
+            ->assertSee('Nuevo pedido')->assertSee('Pedidos del día')
+            ->assertDontSee('Caja y arqueo')->assertDontSee('Usuarios y roles')->assertDontSee('Compras de bebidas');
 
         $this->post('/logout');
 
         $this->ingresar('cocina1');
         $this->get('/panel')->assertOk()
-            ->assertSee('Cocina')
-            ->assertDontSee('Pedidos')->assertDontSee('Caja y arqueo');
+            ->assertSee('Cola de cocina')
+            ->assertDontSee('Nuevo pedido')->assertDontSee('Caja y arqueo');
     }
 
     public function test_contrasena_incorrecta_no_entra(): void

@@ -18,17 +18,17 @@ class LoginSeeder extends Seeder
     public function run(): void
     {
         $roles = [];
-        foreach (['Administrador', 'Cajero', 'Cocinero'] as $nombre) {
+        foreach (['Propietaria', 'Cajera', 'Cocina'] as $nombre) {
             $roles[$nombre] = Rol::firstOrCreate(['nombre' => $nombre]);
         }
 
         $usuarios = [
-            ['admin',   'José Sebastián Carvajal Aguilera', 'Administrador'],
-            ['caja1',   'Cajero de Prueba',                 'Cajero'],
-            ['cocina1', 'Cocinero de Prueba',               'Cocinero'],
+            ['admin',   'José Sebastián Carvajal Aguilera', ['Propietaria', 'Cajera', 'Cocina']],   // la propietaria tiene los 3 roles (RF-01.2)
+            ['caja1',   'Cajera de Prueba',                 ['Cajera']],
+            ['cocina1', 'Cocina de Prueba',                 ['Cocina']],
         ];
 
-        foreach ($usuarios as [$login, $nombre, $rol]) {
+        foreach ($usuarios as [$login, $nombre, $rolesUsuario]) {
             $usuario = Usuario::updateOrCreate(
                 ['usuario' => $login],
                 [
@@ -37,7 +37,7 @@ class LoginSeeder extends Seeder
                     'activo'          => true,
                 ]
             );
-            $usuario->roles()->syncWithoutDetaching([$roles[$rol]->id]);
+            $usuario->roles()->sync(collect($rolesUsuario)->map(fn ($r) => $roles[$r]->id)->all());
         }
     }
 }
