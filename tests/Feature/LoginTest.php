@@ -52,24 +52,24 @@ class LoginTest extends TestCase
         $this->get('/panel')
             ->assertOk()
             ->assertSee('Usuarios y roles')
-            ->assertSee('Nuevo pedido')
-            ->assertSee('Cola de cocina')
-            ->assertSee('Caja y arqueo');
+            ->assertSee('Compras de bebidas')
+            ->assertSee('Platos más vendidos')
+            ->assertDontSee('Nuevo pedido')->assertDontSee('Cola de cocina');
     }
 
     public function test_cada_rol_ve_solo_sus_modulos(): void
     {
         $this->ingresar('caja1');
         $this->get('/panel')->assertOk()
-            ->assertSee('Nuevo pedido')->assertSee('Pedidos del día')
-            ->assertDontSee('Caja y arqueo')->assertDontSee('Usuarios y roles')->assertDontSee('Compras de bebidas');
+            ->assertSee('Tu trabajo está en la app móvil')->assertSee('registrar y cobrar pedidos')
+            ->assertDontSee('Usuarios y roles')->assertDontSee('Compras de bebidas');
 
         $this->post('/logout');
 
         $this->ingresar('cocina1');
         $this->get('/panel')->assertOk()
-            ->assertSee('Cola de cocina')
-            ->assertDontSee('Nuevo pedido')->assertDontSee('Caja y arqueo');
+            ->assertSee('Tu trabajo está en la app móvil')->assertSee('ver la cola de cocina')
+            ->assertDontSee('Usuarios y roles');
     }
 
     public function test_contrasena_incorrecta_no_entra(): void

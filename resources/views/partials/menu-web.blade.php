@@ -6,7 +6,6 @@
         ['Horas de mayor demanda', 'reportes.horas'],
         ['Menú y tarifas', null],
         ['Compras de bebidas', 'compras.index'],
-        ['Caja y arqueo', 'caja.index'],
         ['Usuarios y roles', 'usuarios.index'],
     ];
 @endphp
