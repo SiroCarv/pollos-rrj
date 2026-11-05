@@ -158,3 +158,17 @@ Con esto tiene las mismas tablas y los mismos usuarios que tú, sin importar arc
 | `Usuario` / `Rol` | Modelos Eloquent sobre `usuario`, `rol` y `usuario_rol` |
 | Migración y `LoginSeeder` | Crean las tablas y los datos de prueba, iguales para todo el equipo |
 | `@csrf` en los formularios | Protección CSRF de Laravel |
+
+## Sprints 1 a 4 (pedidos, cocina, caja, compras y reportes)
+
+Después de copiar los archivos nuevos del proyecto, ejecutar en la carpeta `pollosrrj`:
+
+```bash
+composer dump-autoload          # carga app/helpers.php
+php artisan migrate:fresh --seed   # recrea las tablas y carga menú, tarifas y usuarios de prueba (borra los datos)
+php artisan db:seed --class=DemoSeeder   # opcional: datos de demostración para los reportes
+php artisan test                # 31 pruebas
+```
+
+Usuarios de prueba (clave `Rrj2026*`): `admin` (propietaria, con los tres roles), `caja1` (cajera) y `cocina1` (cocina).
+Roles: Propietaria, Cajera y Cocina. Rutas principales: `/pedidos/nuevo`, `/pedidos`, `/cocina`, `/caja`, `/compras`, `/reportes/platos`, `/reportes/horas`, `/usuarios`.

@@ -1,0 +1,30 @@
+package bo.pollosrrj.app.data
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/** Una función por cada ruta de routes/api.php. La URL base termina en /api/. */
+interface ApiService {
+    @POST("login") suspend fun login(@Body body: LoginRequest): LoginResponse
+    @POST("logout") suspend fun logout(): MensajeDto
+
+    @GET("menu") suspend fun menu(): MenuDto
+
+    @POST("pedidos/calcular") suspend fun calcular(@Body body: PedidoRequest): CalculoDto
+    @POST("pedidos") suspend fun guardarPedido(@Body body: PedidoRequest): PedidoDto
+    @GET("pedidos") suspend fun pedidos(@Query("estado") estado: String? = null): PedidosDiaDto
+    @GET("pedidos/{id}") suspend fun pedido(@Path("id") id: Int): PedidoDto
+    @POST("pedidos/{id}/entregar") suspend fun entregar(@Path("id") id: Int): PedidoDto
+
+    @GET("cocina") suspend fun cola(): ColaDto
+    @POST("cocina/{id}/iniciar") suspend fun iniciar(@Path("id") id: Int): PedidoDto
+    @POST("cocina/{id}/listo") suspend fun listo(@Path("id") id: Int): PedidoDto
+
+    @GET("caja") suspend fun caja(): CajaEstadoDto
+    @POST("caja/abrir") suspend fun abrirCaja(@Body body: AbrirCajaRequest): CajaEstadoDto
+    @POST("caja/conteo") suspend fun contar(@Body body: ConteoRequest): CajaResultadoDto
+    @POST("caja/cerrar") suspend fun cerrarCaja(): CajaResultadoDto
+}

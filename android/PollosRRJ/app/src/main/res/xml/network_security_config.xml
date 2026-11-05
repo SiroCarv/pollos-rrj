@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo para desarrollo: permite http:// (el servidor de prueba Laragon/artisan no tiene HTTPS).
+  En producción use https:// y quite el permiso de texto plano.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
