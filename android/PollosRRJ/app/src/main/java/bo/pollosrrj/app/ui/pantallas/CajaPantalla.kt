@@ -2,14 +2,17 @@ package bo.pollosrrj.app.ui.pantallas
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import bo.pollosrrj.app.ui.Boton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,11 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import bo.pollosrrj.app.data.CajaResultadoDto
-import bo.pollosrrj.app.ui.Cargando
 import bo.pollosrrj.app.ui.CajaViewModel
+import bo.pollosrrj.app.ui.Cargando
 import bo.pollosrrj.app.ui.Contador
 import bo.pollosrrj.app.ui.Cuerpo
 import bo.pollosrrj.app.ui.FilaValor
@@ -41,10 +46,18 @@ fun CajaPantalla(vm: CajaViewModel, onAtras: () -> Unit) {
     LaunchedEffect(Unit) { vm.cargar() }
     var cajaInicial by rememberSaveable { mutableStateOf("") }
 
-    Pantalla("Caja y arqueo", onAtras) { pad ->
+    val estado = vm.estado
+    val resultado = vm.resultado
+    val titulo = when {
+        estado == null -> "Caja y arqueo"
+        resultado != null -> "Caja · resultado"
+        vm.contando -> "Caja · conteo final"
+        !estado.abierta -> "Caja · abrir jornada"
+        else -> "Caja · jornada abierta"
+    }
+
+    Pantalla(titulo, onAtras) { pad ->
         Cuerpo(pad) {
-            val estado = vm.estado
-            val resultado = vm.resultado
             vm.aviso?.let { Tarjeta { Text(it) } }
             MensajeError(vm.error) { vm.cargar() }
 
@@ -52,87 +65,101 @@ fun CajaPantalla(vm: CajaViewModel, onAtras: () -> Unit) {
                 estado == null -> if (vm.cargando) Cargando()
 
                 // M24: resultado del arqueo
-                resultado != null -> ResultadoArqueo(resultado, vm.cargando, onVolverAContar = { vm.volverAContar() }, onCerrar = { vm.cerrar() })
+                resultado != null -> ResultadoArqueo(resultado, vm.cargando, onCerrar = { vm.cerrar() })
 
                 // M23: conteo
                 vm.contando -> {
-                    Text("Cuente los billetes y monedas de la caja", style = MaterialTheme.typography.titleMedium)
+                    Text("Toque + o − por cada denominación")
                     estado.denominaciones.forEach { den ->
                         val n = vm.conteo[den] ?: 0
-                        Tarjeta {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Bs $den", style = MaterialTheme.typography.titleMedium)
-                                Contador(n, { vm.cambiar(den, -1) }, { vm.cambiar(den, 1) }, maximo = 5000)
-                                Text(bs((den * n).toDouble()))
-                            }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Bs $den", fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
+                            Contador(n, { vm.cambiar(den, -1) }, { vm.cambiar(den, 1) }, maximo = 5000)
+                            Text(
+                                bs((den * n).toDouble()),
+                                modifier = Modifier.weight(1f),
+                                textAlign = TextAlign.End,
+                            )
                         }
                     }
-                    Tarjeta { FilaValor("Total contado", bs(vm.contado.toDouble()), grande = true) }
-                    Button(onClick = { vm.comparar() }, enabled = !vm.cargando, modifier = Modifier.fillMaxWidth()) { Text("Comparar con el sistema") }
-                    OutlinedButton(onClick = { vm.contando = false }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+                    HorizontalDivider()
+                    FilaValor("Total contado", bs(vm.contado.toDouble()), negrita = true)
+                    Boton(
+                        onClick = { vm.comparar() },
+                        enabled = !vm.cargando,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) { Text("Calcular arqueo") }
                 }
 
                 // M22: jornada cerrada -> abrir con caja inicial
                 !estado.abierta -> {
-                    Text("Fecha de trabajo: ${fechaCorta(estado.fechaTrabajo)}", style = MaterialTheme.typography.titleMedium)
-                    estado.ultimoCierre?.let {
-                        Text("Último cierre: ${fechaCorta(it.fechaTrabajo)} · diferencia ${bs(it.diferencia)}", style = MaterialTheme.typography.bodyMedium)
-                    }
+                    Text("Fecha de trabajo: ${fechaCorta(estado.fechaTrabajo)}", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Caja inicial (Bs)", fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = cajaInicial,
                         onValueChange = { cajaInicial = it },
-                        label = { Text("Caja inicial (Bs)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Button(
+                    Text("Efectivo con el que abre la caja", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    Boton(
                         onClick = { cajaInicial.replace(',', '.').toDoubleOrNull()?.let { vm.abrir(it) } },
                         enabled = !vm.cargando && cajaInicial.replace(',', '.').toDoubleOrNull() != null,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) { Text("Abrir jornada") }
                 }
 
-                // Jornada abierta
+                // Jornada abierta: espera a que termine la atención para contar la caja
                 else -> {
-                    Tarjeta {
-                        FilaValor("Jornada", fechaCorta(estado.fechaTrabajo))
-                        FilaValor("Caja inicial", bs(estado.cajaInicial ?: 0.0))
-                    }
-                    Text("Al terminar el día, cuente el efectivo para compararlo con las ventas y cerrar la jornada.", style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = { vm.conteo.clear(); vm.contando = true; vm.aviso = null }, modifier = Modifier.fillMaxWidth()) { Text("Contar caja y cerrar") }
+                    Text("Fecha de trabajo: ${fechaCorta(estado.fechaTrabajo)}", fontWeight = FontWeight.Bold)
+                    FilaValor("Caja inicial", bs(estado.cajaInicial ?: 0.0))
+                    Text("Al terminar la atención, cuente el efectivo para comparar con las ventas y cerrar la jornada.")
+                    Boton(
+                        onClick = { vm.conteo.clear(); vm.contando = true; vm.aviso = null },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Contar caja y cerrar") }
                 }
             }
         }
     }
 }
 
+/** M24: resultado del arqueo. El efectivo esperado ya descuenta la tarifa de moto (la cobra el motoquero). */
 @Composable
-private fun ResultadoArqueo(r: CajaResultadoDto, cargando: Boolean, onVolverAContar: () -> Unit, onCerrar: () -> Unit) {
+private fun ResultadoArqueo(r: CajaResultadoDto, cargando: Boolean, onCerrar: () -> Unit) {
     val ok = r.resultado == "cuadra"
     val texto = when (r.resultado) {
         "cuadra" -> "LA CAJA CUADRA"
         "faltante" -> "FALTANTE: ${bs(-r.diferencia)}"
         else -> "SOBRANTE: ${bs(r.diferencia)}"
     }
+    Text("Fecha de trabajo: ${fechaCorta(r.fechaTrabajo)}", fontWeight = FontWeight.Bold)
+    FilaValor("Caja inicial", bs(r.cajaInicial))
+    FilaValor("Ventas en efectivo (sin delivery)", bs(r.esperado - r.cajaInicial))
+    HorizontalDivider()
+    FilaValor("Efectivo esperado", bs(r.esperado), negrita = true)
+    FilaValor("Efectivo contado", bs(r.contado), negrita = true)
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = if (ok) Color(0xFFE3F4E4) else Color(0xFFFDECEA)),
     ) {
-        Text(texto, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleLarge, color = if (ok) Color(0xFF1B5E20) else MaterialTheme.colorScheme.error)
+        Text(
+            texto,
+            modifier = Modifier.padding(12.dp),
+            fontWeight = FontWeight.Bold,
+            color = if (ok) Color(0xFF1B5E20) else MaterialTheme.colorScheme.error,
+        )
     }
-    Tarjeta {
-        FilaValor("Caja inicial", bs(r.cajaInicial))
-        FilaValor("Ventas en efectivo", bs(r.totalEfectivo))
-        FilaValor("Tarifa de moto en efectivo (la cobra el motoquero)", "− ${bs(r.deliveryEfectivo)}")
-        FilaValor("Efectivo esperado", bs(r.esperado), grande = true)
-        FilaValor("Efectivo contado", bs(r.contado), grande = true)
-    }
-    Tarjeta {
-        FilaValor("Ventas totales", bs(r.totalVentas))
-        FilaValor("Ventas por QR", bs(r.totalQr))
-        FilaValor("Moto pagada por QR (se transfiere al motoquero)", bs(r.deliveryQr))
-    }
-    Button(onClick = onCerrar, enabled = !cargando, modifier = Modifier.fillMaxWidth()) { Text("Cerrar jornada") }
-    OutlinedButton(onClick = onVolverAContar, modifier = Modifier.fillMaxWidth()) { Text("Volver a contar") }
+
+    Spacer(Modifier.height(8.dp))
+    Text("Cobrado por QR", fontWeight = FontWeight.Bold)
+    FilaValor("Total QR", bs(r.totalQr))
+    FilaValor("Delivery de pedidos por QR", bs(r.deliveryQr))
+    Text("Delivery QR: transferir al motoquero", style = MaterialTheme.typography.bodySmall)
+
+    Spacer(Modifier.height(8.dp))
+    Boton(onClick = onCerrar, enabled = !cargando, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Cerrar jornada") }
 }

@@ -59,6 +59,23 @@ class LoginViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Inicio (M02 a M04): fecha de trabajo de la jornada
+// ---------------------------------------------------------------------------------------------
+class InicioViewModel(repo: Repositorio) : ViewModel() {
+    /** Fecha de trabajo "yyyy-MM-dd". Mientras llega la del servidor se muestra la calculada en el teléfono. */
+    var fecha by mutableStateOf(fechaTrabajoLocal())
+        private set
+
+    init {
+        viewModelScope.launch {
+            // /menu solo lo pueden usar cajera y propietaria; para cocina queda la fecha calculada en el teléfono.
+            val r = repo.menu()
+            if (r is Resultado.Ok) fecha = r.dato.fechaTrabajo
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Nuevo pedido (M05 a M13): un solo ViewModel compartido por todos los pasos
 // ---------------------------------------------------------------------------------------------
 class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
@@ -91,6 +108,38 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
 
     val esDelivery: Boolean get() = tipoEntrega == "delivery"
     val cantidadPlatos: Int get() = platos.values.sum()
+
+    val canalTexto: String
+        get() = when (tipoPedido) {
+            "presencial" -> "Presencial"
+            "telefono" -> "Telefónico"
+            "whatsapp" -> "WhatsApp"
+            else -> ""
+        }
+    val entregaTexto: String
+        get() = when (tipoEntrega) {
+            "llevar" -> "Llevar"
+            "mesa" -> "Mesa"
+            "delivery" -> "Delivery"
+            else -> ""
+        }
+
+    /** Total de los platos (sin extras ni pura papa). Solo para mostrar en pantalla: el total oficial lo calcula Laravel. */
+    val totalPlatosLocal: Double
+        get() {
+            val m = menu ?: return 0.0
+            return m.platos.sumOf { it.precio * (platos[it.id] ?: 0) }
+        }
+
+    /** Pura papa + porciones extra. Solo para mostrar en pantalla. */
+    val totalExtrasLocal: Double
+        get() {
+            val m = menu ?: return 0.0
+            val papa = m.recargoPuraPapa * puraPapa.values.sum()
+            return papa + m.extras.sumOf { it.precio * (extras[it.id] ?: 0) }
+        }
+
+    val subtotalLocal: Double get() = totalPlatosLocal + totalExtrasLocal
 
     fun cargarMenu() {
         if (menu != null || cargando) return
