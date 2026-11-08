@@ -28,7 +28,7 @@ h1 { margin: 0; line-height: 1.2; }
 .login-card { width: 100%; max-width: 400px; background: var(--paper); color: var(--paper-ink); border-radius: 18px; padding: 28px 24px 24px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
 .login-head { display: flex; align-items: center; gap: 14px; }
 .login-logo { flex: none; width: 64px; height: 64px; }
-.login-card h1 { font-size: 2rem; font-weight: 850; letter-spacing: -.02em; }
+.login-card h1 { font-size: 1.5rem; font-weight: 850; letter-spacing: -.02em; }
 .login-card h1 span { background: var(--fry); color: var(--fry-ink); padding: 0 .25em; border-radius: 8px; margin-left: .1em; }
 .login-card .lema { margin: .8rem 0 1.4rem; color: #6a5f53; }
 

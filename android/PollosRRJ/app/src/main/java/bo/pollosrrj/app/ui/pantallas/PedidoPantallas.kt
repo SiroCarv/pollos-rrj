@@ -1,22 +1,18 @@
 package bo.pollosrrj.app.ui.pantallas
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import bo.pollosrrj.app.ui.Boton
+import bo.pollosrrj.app.ui.BotonElegido
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import bo.pollosrrj.app.ui.BotonClaro
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,63 +23,105 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import bo.pollosrrj.app.data.ProductoDto
 import bo.pollosrrj.app.ui.Cargando
-import bo.pollosrrj.app.ui.Contador
 import bo.pollosrrj.app.ui.Cuerpo
+import bo.pollosrrj.app.ui.Desplegable
+import bo.pollosrrj.app.ui.FilaCheck
 import bo.pollosrrj.app.ui.FilaValor
 import bo.pollosrrj.app.ui.MensajeError
 import bo.pollosrrj.app.ui.Pantalla
 import bo.pollosrrj.app.ui.PedidoViewModel
+import bo.pollosrrj.app.ui.Segmentos
 import bo.pollosrrj.app.ui.Tarjeta
 import bo.pollosrrj.app.ui.bs
 import bo.pollosrrj.app.ui.fechaCorta
+import bo.pollosrrj.app.ui.num
+
+/** Atrás | Siguiente, lado a lado, como en los mockups M06, M07 y M08. */
+@Composable
+private fun BotonesAtrasSiguiente(onAtras: () -> Unit, siguiente: String, onSiguiente: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        BotonClaro(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Atrás") }
+        Boton(onClick = onSiguiente, modifier = Modifier.weight(1f).height(48.dp)) { Text(siguiente) }
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
-// Paso 1 (M05): platos
+// Paso 1 (M05): platos. Un toque agrega el plato con su precio fijo.
 // ---------------------------------------------------------------------------------------------
 @Composable
 fun PlatosPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> Unit) {
     LaunchedEffect(Unit) { vm.cargarMenu() }
-    Pantalla("Nuevo pedido · Platos", onAtras) { pad ->
+    Pantalla("Nuevo pedido · 1 de 4", onAtras) { pad ->
         Cuerpo(pad) {
             val menu = vm.menu
             if (menu == null) {
                 if (vm.cargando) Cargando()
                 MensajeError(vm.error) { vm.cargarMenu() }
             } else {
-                Text("Pollo económico", style = MaterialTheme.typography.titleMedium)
-                menu.platos.filter { it.categoria == "Pollo" }.forEach { FilaPlato(vm, it) }
-                Text("Otros platos", style = MaterialTheme.typography.titleMedium)
-                menu.platos.filter { it.categoria != "Pollo" }.forEach { FilaPlato(vm, it) }
+                Text("Pollo económico", fontWeight = FontWeight.Bold)
+                CuadriculaPlatos(vm, menu.platos.filter { it.categoria == "Pollo" })
+                Text("Hamburguesas y salchipapas", fontWeight = FontWeight.Bold)
+                CuadriculaPlatos(vm, menu.platos.filter { it.categoria != "Pollo" })
 
-                if (vm.cantidadPlatos == 0) Text("Toque al menos un plato para continuar.", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onSiguiente, enabled = vm.cantidadPlatos > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text("Siguiente · ${vm.cantidadPlatos} plato(s)")
+                Tarjeta {
+                    Text("Pedido actual", fontWeight = FontWeight.Bold)
+                    menu.platos.filter { (vm.platos[it.id] ?: 0) > 0 }.forEach { p ->
+                        val n = vm.platos[p.id] ?: 0
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${p.nombreCorto} x$n")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(bs(p.precio * n))
+                                // Quitar una unidad (necesario para corregir un toque equivocado).
+                                TextButton(
+                                    onClick = { vm.cambiarPlato(p.id, -1) },
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.size(40.dp),
+                                ) { Text("−") }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    FilaValor("Subtotal", bs(vm.totalPlatosLocal), negrita = true)
+                    Text("Toque de nuevo un plato para sumar otro", style = MaterialTheme.typography.bodySmall)
                 }
+
+                Boton(
+                    onClick = onSiguiente,
+                    enabled = vm.cantidadPlatos > 0,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) { Text("Siguiente: extras") }
             }
         }
     }
 }
 
+/** Botones de plato en dos columnas; el que ya está en el pedido se ve relleno. */
 @Composable
-private fun FilaPlato(vm: PedidoViewModel, p: ProductoDto) {
-    Tarjeta {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column1(p.nombreCorto, bs(p.precio))
-            Contador(vm.platos[p.id] ?: 0, { vm.cambiarPlato(p.id, -1) }, { vm.cambiarPlato(p.id, 1) })
+private fun CuadriculaPlatos(vm: PedidoViewModel, lista: List<ProductoDto>) {
+    lista.chunked(2).forEach { fila ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            fila.forEach { p ->
+                val etiqueta = "${p.nombreCorto}  ${bs(p.precio)}"
+                if ((vm.platos[p.id] ?: 0) > 0) {
+                    BotonElegido(
+                        onClick = { vm.cambiarPlato(p.id, 1) },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) { Text(etiqueta, maxLines = 1) }
+                } else {
+                    BotonClaro(
+                        onClick = { vm.cambiarPlato(p.id, 1) },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                    ) { Text(etiqueta, maxLines = 1) }
+                }
+            }
+            if (fila.size == 1) Spacer(Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-private fun Column1(titulo: String, detalle: String) {
-    Column {
-        Text(titulo, style = MaterialTheme.typography.titleMedium)
-        Text(detalle, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -93,87 +131,92 @@ private fun Column1(titulo: String, detalle: String) {
 @Composable
 fun ExtrasPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> Unit) {
     val menu = vm.menu
-    Pantalla("Nuevo pedido · Extras", onAtras) { pad ->
+    Pantalla("Nuevo pedido · 2 de 4", onAtras) { pad ->
         Cuerpo(pad) {
             if (menu == null) {
                 Cargando()
-                return@Cuerpo
-            }
-            val pollos = menu.platos.filter { it.categoria == "Pollo" && (vm.platos[it.id] ?: 0) > 0 }
-            if (pollos.isNotEmpty()) {
-                Text("Pura papa (+${bs(menu.recargoPuraPapa)} c/u)", style = MaterialTheme.typography.titleMedium)
-                Text("Solo para el pollo económico: cambia el arroz por más papa.", style = MaterialTheme.typography.bodyMedium)
-                pollos.forEach { p ->
+            } else {
+                val pollos = menu.platos.filter { it.categoria == "Pollo" && (vm.platos[it.id] ?: 0) > 0 }
+                if (pollos.isNotEmpty()) {
+                    Text("Pura papa (solo pollo económico)", fontWeight = FontWeight.Bold)
                     Tarjeta {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column1(p.nombreCorto, "de ${vm.platos[p.id]} pedido(s)")
-                            Contador(
-                                vm.puraPapa[p.id] ?: 0,
-                                { vm.cambiarPuraPapa(p.id, -1) },
-                                { vm.cambiarPuraPapa(p.id, 1) },
-                                maximo = vm.platos[p.id] ?: 0,
-                            )
+                        pollos.forEach { p ->
+                            val pedidos = vm.platos[p.id] ?: 0
+                            val conPapa = vm.puraPapa[p.id] ?: 0
+                            FilaCheck(
+                                texto = "${p.nombreCorto}: pura papa (+${bs(menu.recargoPuraPapa)})" + if (conPapa > 1) " ×$conPapa" else "",
+                                marcado = conPapa > 0,
+                                onCambio = { marcado -> vm.cambiarPuraPapa(p.id, if (marcado) 1 else -conPapa) },
+                            ) {
+                                // Solo aparece si pidió varias unidades del mismo pollo y quiere más de una con pura papa.
+                                if (conPapa in 1 until pedidos) MasPequeno { vm.cambiarPuraPapa(p.id, 1) }
+                            }
                         }
                     }
                 }
-            }
-            Text("Porciones extra", style = MaterialTheme.typography.titleMedium)
-            menu.extras.forEach { e ->
+                Text("Porciones y salsas extra", fontWeight = FontWeight.Bold)
                 Tarjeta {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column1(e.nombre, bs(e.precio))
-                        Contador(vm.extras[e.id] ?: 0, { vm.cambiarExtra(e.id, -1) }, { vm.cambiarExtra(e.id, 1) }, maximo = 20)
+                    menu.extras.forEach { e ->
+                        val n = vm.extras[e.id] ?: 0
+                        FilaCheck(
+                            texto = "${e.nombre} (+${bs(e.precio)})" + if (n > 1) " ×$n" else "",
+                            marcado = n > 0,
+                            onCambio = { marcado -> vm.cambiarExtra(e.id, if (marcado) 1 else -n) },
+                        ) {
+                            if (n in 1 until 20) MasPequeno { vm.cambiarExtra(e.id, 1) }
+                        }
                     }
                 }
+
+                HorizontalDivider()
+                FilaValor("Platos", bs(vm.totalPlatosLocal))
+                FilaValor("Extras", bs(vm.totalExtrasLocal))
+                FilaValor("Subtotal", bs(vm.subtotalLocal), negrita = true)
+
+                BotonesAtrasSiguiente(onAtras, "Siguiente", onSiguiente)
             }
-            Button(onClick = onSiguiente, modifier = Modifier.fillMaxWidth()) { Text("Siguiente") }
         }
     }
+}
+
+/** Botón "+" pequeño para sumar otra unidad cuando una casilla ya está marcada. */
+@Composable
+private fun MasPequeno(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("+") }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Paso 3 (M07): canal y tipo de entrega
 // ---------------------------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CanalPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> Unit) {
     var faltan by rememberSaveable { mutableStateOf(false) }
-    Pantalla("Nuevo pedido · Canal", onAtras) { pad ->
+    Pantalla("Nuevo pedido · 3 de 4", onAtras) { pad ->
         Cuerpo(pad) {
-            Text("¿Por dónde llegó el pedido?", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("presencial" to "Presencial", "telefono" to "Telefónico", "whatsapp" to "WhatsApp").forEach { (valor, texto) ->
-                    FilterChip(selected = vm.tipoPedido == valor, onClick = { vm.tipoPedido = valor }, label = { Text(texto) })
+            Text("¿Por qué canal llegó el pedido?", fontWeight = FontWeight.Bold)
+            Segmentos(
+                listOf("presencial" to "Presencial", "telefono" to "Telefónico", "whatsapp" to "WhatsApp"),
+                vm.tipoPedido,
+            ) { vm.tipoPedido = it }
+
+            Text("Tipo de entrega", fontWeight = FontWeight.Bold)
+            Segmentos(
+                listOf("llevar" to "Llevar", "mesa" to "Mesa", "delivery" to "Delivery"),
+                vm.tipoEntrega,
+            ) { vm.elegirEntrega(it) }
+
+            if (vm.tipoPedido != null || vm.tipoEntrega != null) {
+                Tarjeta {
+                    Text("Comanda:", fontWeight = FontWeight.Bold)
+                    Text(listOf(vm.canalTexto, vm.entregaTexto).filter { it.isNotEmpty() }.joinToString(" · "))
                 }
             }
-            Text("Tipo de entrega", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("llevar" to "Llevar", "mesa" to "Mesa", "delivery" to "Delivery").forEach { (valor, texto) ->
-                    FilterChip(selected = vm.tipoEntrega == valor, onClick = { vm.elegirEntrega(valor) }, label = { Text(texto) })
-                }
-            }
-            OutlinedTextField(
-                value = vm.clienteNombre,
-                onValueChange = { vm.clienteNombre = it },
-                label = { Text("Nombre del cliente (opcional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = vm.clienteTelefono,
-                onValueChange = { vm.clienteTelefono = it },
-                label = { Text("Teléfono (opcional)") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (vm.esDelivery) Text("Delivery pide el barrio en el siguiente paso", style = MaterialTheme.typography.bodySmall)
             if (faltan) MensajeError("Elija el canal y el tipo de entrega para continuar.")
-            Button(
-                onClick = {
-                    if (vm.tipoPedido == null || vm.tipoEntrega == null) faltan = true else onSiguiente()
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Siguiente") }
+
+            BotonesAtrasSiguiente(onAtras, "Siguiente") {
+                if (vm.tipoPedido == null || vm.tipoEntrega == null) faltan = true else onSiguiente()
+            }
         }
     }
 }
@@ -186,37 +229,39 @@ fun DeliveryPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -
     val menu = vm.menu
     var avisoBarrio by rememberSaveable { mutableStateOf(false) }
 
-    Pantalla("Nuevo pedido · Barrio y lluvia", onAtras) { pad ->
+    Pantalla("Nuevo pedido · 4 de 4", onAtras) { pad ->
         Cuerpo(pad) {
             if (menu == null) {
                 Cargando()
-                return@Cuerpo
-            }
-            Text("Barrio de entrega", style = MaterialTheme.typography.titleMedium)
-            menu.zonas.forEach { z ->
-                val elegido = vm.zonaId == z.id
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { vm.zonaId = z.id },
-                    colors = CardDefaults.cardColors(containerColor = if (elegido) Color(0xFFFFE9DA) else Color.White),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(z.nombre, style = MaterialTheme.typography.titleMedium)
-                        Text("Moto ${bs(z.tarifaBase)}")
-                    }
+            } else {
+                val zona = menu.zonas.firstOrNull { it.id == vm.zonaId }
+                Text("Barrio de entrega", fontWeight = FontWeight.Bold)
+                Desplegable(
+                    texto = zona?.let { "${it.nombre} · ${bs(it.tarifaBase)}" } ?: "Seleccione un barrio",
+                    opciones = menu.zonas.map { it.id.toString() to "${it.nombre} · ${bs(it.tarifaBase)}" },
+                ) { vm.zonaId = it?.toIntOrNull() }
+
+                val tarifas = menu.zonas.groupBy { it.tarifaBase }.toSortedMap().entries
+                    .joinToString(" · ") { e -> "${unirNombres(e.value.map { z -> z.nombre })} ${bs(e.key)}" }
+                Text("Tarifas: $tarifas", style = MaterialTheme.typography.bodySmall)
+
+                val recargoZona = zona?.recargoLluvia ?: 1.0
+                Tarjeta {
+                    FilaCheck("Lluvia (recargo +${bs(recargoZona)})", vm.lluvia, { vm.lluvia = it })
+                }
+
+                val tarifa = zona?.tarifaBase ?: 0.0
+                val recargo = if (vm.lluvia) (zona?.recargoLluvia ?: 0.0) else 0.0
+                HorizontalDivider()
+                FilaValor("Subtotal", bs(vm.subtotalLocal))
+                FilaValor(if (zona != null) "Tarifa de moto (${zona.nombre})" else "Tarifa de moto", bs(tarifa))
+                FilaValor("Recargo de lluvia", bs(recargo))
+                FilaValor("Total", bs(vm.subtotalLocal + tarifa + recargo), negrita = true)
+
+                BotonesAtrasSiguiente(onAtras, "Ver resumen") {
+                    if (vm.zonaId == null) avisoBarrio = true else onSiguiente()
                 }
             }
-            val zona = menu.zonas.firstOrNull { it.id == vm.zonaId }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Está lloviendo (+${bs(zona?.recargoLluvia ?: 1.0)})")
-                Switch(checked = vm.lluvia, onCheckedChange = { vm.lluvia = it })
-            }
-            Button(
-                onClick = { if (vm.zonaId == null) avisoBarrio = true else onSiguiente() },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Ver resumen") }
         }
     }
 
@@ -226,10 +271,14 @@ fun DeliveryPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -
             onDismissRequest = { avisoBarrio = false },
             title = { Text("Falta el barrio") },
             text = { Text("El pedido es delivery. Elija el barrio para calcular la tarifa de la moto antes de continuar.") },
-            confirmButton = { TextButton(onClick = { avisoBarrio = false }) { Text("Elegir barrio") } },
+            confirmButton = { TextButton(onClick = { avisoBarrio = false }) { Text("Entendido") } },
         )
     }
 }
+
+/** ["Villa Sol 1", "Villa Sol 2"] -> "Villa Sol 1 y Villa Sol 2" */
+private fun unirNombres(n: List<String>): String =
+    if (n.size <= 1) n.firstOrNull() ?: "" else n.dropLast(1).joinToString(", ") + " y " + n.last()
 
 // ---------------------------------------------------------------------------------------------
 // Resumen (M10)
@@ -244,90 +293,92 @@ fun ResumenPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onCobrar: () -> Un
                 if (vm.cargando) Cargando()
                 MensajeError(vm.error) { vm.calcular() }
             } else {
-                Tarjeta {
-                    c.lineas.forEach { l -> FilaValor("${l.cantidad} × ${l.nombre}", bs(l.subtotal)) }
-                    FilaValor("Subtotal", bs(c.subtotal))
-                    if (c.zona != null) {
-                        FilaValor("Moto · ${c.zona}", bs(c.tarifa))
-                        if (c.recargoLluvia > 0) FilaValor("Recargo por lluvia", bs(c.recargoLluvia))
-                    }
-                    FilaValor("TOTAL", bs(c.total), grande = true)
+                Text("Pedido nuevo · ${vm.canalTexto} · ${vm.entregaTexto}", fontWeight = FontWeight.Bold)
+                Text((c.zona?.let { "Barrio: $it · " } ?: "") + "Fecha de trabajo: ${fechaCorta(c.fechaTrabajo)}")
+                HorizontalDivider()
+                c.lineas.forEach { l ->
+                    FilaValor(if (l.cantidad > 1) "${l.cantidad} × ${l.nombre}" else l.nombre, bs(l.subtotal))
                 }
-                Text("Fecha de trabajo: ${fechaCorta(c.fechaTrabajo)}", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onCobrar, modifier = Modifier.fillMaxWidth()) { Text("Cobrar ${bs(c.total)}") }
-                OutlinedButton(onClick = onAtras, modifier = Modifier.fillMaxWidth()) { Text("Editar pedido") }
+                HorizontalDivider()
+                FilaValor("Subtotal", bs(c.subtotal), negrita = true)
+                if (c.zona != null) {
+                    FilaValor("Tarifa de moto (${c.zona})", bs(c.tarifa))
+                    FilaValor("Recargo de lluvia", bs(c.recargoLluvia))
+                }
+                Tarjeta {
+                    Text("TOTAL A INFORMAR AL CLIENTE", fontWeight = FontWeight.Bold)
+                    Text(bs(c.total), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BotonClaro(onClick = onAtras, modifier = Modifier.weight(1f).height(48.dp)) { Text("Editar") }
+                    Boton(onClick = onCobrar, modifier = Modifier.weight(1f).height(48.dp)) { Text("Cobrar") }
+                }
             }
         }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cobro (M11 efectivo, M12 QR)
+// Cobro (M11 efectivo, M12 QR). La app no muestra ningún QR: solo registra que se pagó por QR.
 // ---------------------------------------------------------------------------------------------
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CobroPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onRegistrado: () -> Unit) {
     val total = vm.calculo?.total ?: 0.0
-    var texto by rememberSaveable { mutableStateOf("") }
     val billete = vm.billete
     val alcanza = billete != null && billete >= total
 
-    Pantalla("Cobro", onAtras) { pad ->
-        Cuerpo(pad) {
-            Tarjeta { FilaValor("Total a cobrar", bs(total), grande = true) }
+    // El método de pago empieza en "Efectivo", como en el mockup M11.
+    LaunchedEffect(Unit) { if (vm.metodoPago == null) vm.metodoPago = "efectivo" }
 
-            Text("¿Cómo paga el cliente?", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = vm.metodoPago == "efectivo", onClick = { vm.metodoPago = "efectivo" }, label = { Text("Efectivo") })
-                FilterChip(selected = vm.metodoPago == "qr", onClick = { vm.metodoPago = "qr" }, label = { Text("QR") })
-            }
+    Pantalla("Cobrar pedido", onAtras) { pad ->
+        Cuerpo(pad) {
+            Text("Total a cobrar", fontWeight = FontWeight.Bold)
+            Text(bs(total), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+
+            Text("Método de pago", fontWeight = FontWeight.Bold)
+            Segmentos(listOf("efectivo" to "Efectivo", "qr" to "QR"), vm.metodoPago) { vm.metodoPago = it }
 
             if (vm.metodoPago == "efectivo") {
-                Text("Billete que entrega el cliente", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    vm.menu?.billetes?.forEach { b ->
-                        FilterChip(
-                            selected = vm.billete == b.toDouble(),
-                            onClick = { vm.billete = b.toDouble(); texto = "" },
-                            label = { Text("$b") },
-                        )
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = vm.billete == total, onClick = { vm.billete = total; texto = "" }, label = { Text("Exacto") })
-                }
-                OutlinedTextField(
-                    value = texto,
-                    onValueChange = {
-                        texto = it
-                        vm.billete = it.replace(',', '.').toDoubleOrNull()
-                    },
-                    label = { Text("Otro monto (Bs)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Text("Billete recibido (Bs)", fontWeight = FontWeight.Bold)
+                Segmentos(
+                    (vm.menu?.billetes ?: emptyList()).map { it.toString() to it.toString() },
+                    billete?.let { num(it) },
+                ) { vm.billete = it.toDouble() }
                 if (billete != null) {
                     if (alcanza) {
-                        Tarjeta { FilaValor("Cambio a devolver", bs(billete - total), grande = true) }
+                        Tarjeta {
+                            Text("Cambio a devolver", fontWeight = FontWeight.Bold)
+                            Text(bs(billete - total), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            "Billete ${num(billete)} − total ${num(total)} = cambio ${num(billete - total)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     } else {
                         MensajeError("El billete no alcanza para cubrir el total de ${bs(total)}.")
                     }
                 }
             }
             if (vm.metodoPago == "qr") {
-                Tarjeta { Text("Confirme que el pago por QR ya llegó antes de registrar el pedido.") }
+                Tarjeta {
+                    Text("Pago por QR", fontWeight = FontWeight.Bold)
+                    Text("El cliente paga por QR (fuera de la app).")
+                    Text("La app solo registra que se pagó por QR.")
+                }
+                Text("Confirme cuando el cliente haya pagado", style = MaterialTheme.typography.bodySmall)
             }
 
             MensajeError(vm.error)
             if (vm.cargando) {
                 Cargando()
             } else {
-                Button(
+                Boton(
                     onClick = { vm.cobrar(onRegistrado) },
                     enabled = vm.metodoPago == "qr" || (vm.metodoPago == "efectivo" && alcanza),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("Confirmar cobro") }
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Text(if (vm.metodoPago == "qr") "Confirmar pago por QR y enviar a cocina" else "Confirmar cobro y enviar a cocina")
+                }
             }
         }
     }
@@ -337,24 +388,31 @@ fun CobroPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onRegistrado: () -> 
 // Pedido registrado (M13)
 // ---------------------------------------------------------------------------------------------
 @Composable
-fun RegistradoPantalla(vm: PedidoViewModel, onNuevo: () -> Unit, onInicio: () -> Unit) {
+fun RegistradoPantalla(vm: PedidoViewModel, onNuevo: () -> Unit, onPedidos: () -> Unit) {
     val p = vm.registrado
     Pantalla("Pedido registrado") { pad ->
         Cuerpo(pad) {
             if (p == null) {
                 Text("No hay un pedido reciente.")
             } else {
-                Text("Pedido N° ${p.id}", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                Text("Enviado a cocina · estado ${p.estadoTexto}")
+                Text("Pedido N° ${p.id}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Estado: ${p.estadoTexto}", fontWeight = FontWeight.Bold)
                 Tarjeta {
-                    FilaValor("Total", bs(p.total))
-                    FilaValor("Pago", if (p.metodoPago == "qr") "QR" else "Efectivo")
-                    if (p.cambio != null) FilaValor("Cambio", bs(p.cambio))
-                    FilaValor("Entrega", p.entregaTexto + (p.zona?.let { " · $it" } ?: ""))
+                    Text("Comanda", fontWeight = FontWeight.Bold)
+                    Text("Canal: ${p.canalTexto} · Entrega: ${p.entregaTexto}")
+                    p.zona?.let { Text("Barrio: $it" + if (p.hayLluvia) " (lluvia activada)" else "") }
+                    Text(
+                        "Pago: " + (if (p.metodoPago == "qr") "QR" else "efectivo") +
+                            (p.cambio?.let { " · Cambio: ${bs(it)}" } ?: ""),
+                    )
+                    Text("Fecha de trabajo: ${fechaCorta(p.fechaTrabajo)}")
+                    Text("Total cobrado: ${bs(p.total)}", fontWeight = FontWeight.Bold)
                 }
+                Text("Enviado a la cola de cocina")
             }
-            Button(onClick = onNuevo, modifier = Modifier.fillMaxWidth()) { Text("Nuevo pedido") }
-            OutlinedButton(onClick = onInicio, modifier = Modifier.fillMaxWidth()) { Text("Ir al inicio") }
+            Spacer(Modifier.height(24.dp))
+            Boton(onClick = onNuevo, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Nuevo pedido") }
+            BotonClaro(onClick = onPedidos, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Ver pedidos del día") }
         }
     }
 }

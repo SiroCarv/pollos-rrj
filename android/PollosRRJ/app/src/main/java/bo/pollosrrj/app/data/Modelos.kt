@@ -128,6 +128,8 @@ data class PedidoDto(
     @SerializedName("hora_pedido") val horaPedido: String,
     @SerializedName("minutos_espera") val minutosEspera: Int?,
     val detalles: List<DetalleDto>?,
+    /** Hora en que cocina inició la preparación (null mientras el pedido sigue pendiente). */
+    @SerializedName("hora_cocina_inicio") val horaCocinaInicio: String? = null,
 )
 
 data class PedidosDiaDto(
