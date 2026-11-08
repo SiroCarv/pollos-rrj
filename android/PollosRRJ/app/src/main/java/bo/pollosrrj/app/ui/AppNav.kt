@@ -76,8 +76,10 @@ fun AppNav(app: PollosApp) {
         }
 
         composable(INICIO) {
+            val vmInicio: InicioViewModel = viewModel(factory = fabrica { InicioViewModel(repo) })
             InicioPantalla(
                 sesion = sesion,
+                fecha = vmInicio.fecha,
                 onNuevoPedido = { nav.navigate(PEDIDO) },
                 onPedidos = { nav.navigate(PEDIDOS) },
                 onCocina = { nav.navigate(COCINA) },
@@ -128,7 +130,7 @@ fun AppNav(app: PollosApp) {
                 RegistradoPantalla(
                     vm,
                     onNuevo = { nav.navigate(PEDIDO) { popUpTo(INICIO) } },
-                    onInicio = { nav.popBackStack(INICIO, inclusive = false) },
+                    onPedidos = { nav.navigate(PEDIDOS) { popUpTo(INICIO) } },
                 )
             }
         }

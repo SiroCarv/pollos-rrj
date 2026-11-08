@@ -14,10 +14,9 @@
         @csrf
 
         <div class="login-head">
-            <img class="login-logo" src="{{ asset('img/logo.svg') }}" alt="Logo Pollos RR&amp;J" width="64" height="64">
-            <h1>Pollos<span>RR&amp;J</span></h1>
+            <h1>Pollería Pollos <span>RR&amp;J</span></h1>
         </div>
-        <p class="lema">Pedidos, cocina y caja en un solo lugar.</p>
+        <p class="lema">Panel administrativo</p>
 
         @if (session('ok'))
             <div class="banner ok" role="status">{{ session('ok') }}</div>

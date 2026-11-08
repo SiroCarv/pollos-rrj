@@ -18,8 +18,7 @@
 <body>
 <header class="barra">
     <a class="barra__marca" href="{{ route('panel') }}">
-        <img src="{{ asset('img/logo.svg') }}" alt="" width="36" height="36">
-        <span>Pollos RR&amp;J</span>
+        <span>Pollería Pollos RR&amp;J</span>
     </a>
     <div class="barra__usuario">
         <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
