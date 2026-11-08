@@ -33,6 +33,7 @@ class PedidoResource extends JsonResource
             'cambio'            => $this->cambio !== null ? (float) $this->cambio : null,
             'fecha_trabajo'     => $this->fecha_trabajo?->toDateString(),
             'hora_pedido'       => $this->fecha_hora_pedido?->toIso8601String(),
+            'hora_cocina_inicio' => $this->fecha_hora_cocina_inicio?->toIso8601String(),
             'minutos_espera'    => in_array($this->estado, ['pendiente', 'en_preparacion'], true)
                 ? max(0, (int) $this->fecha_hora_pedido?->diffInMinutes(now())) : null,
             'detalles'          => $this->whenLoaded('detalles', fn () => $this->detalles->map(fn ($d) => [

@@ -60,3 +60,11 @@ a.boton { text-align: center; }
     .dos-col { grid-template-columns: 1fr; }
 }
 .filtro { margin-bottom: 4px; }
+
+/* ---------- Ajustes para coincidir con los mockups ---------- */
+.filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+.filtros .campo { width: 170px; }
+.web__enlace--bloq { color: #9B8E87; background: #F1ECE6; border-style: dashed; cursor: not-allowed; font-weight: 400; }
+.rol-fila { display: grid; grid-template-columns: 180px 1fr; gap: 12px; align-items: center; }
+.rol-desc { color: var(--gris); }
+.filtros .campo-etq { margin: 0; }
