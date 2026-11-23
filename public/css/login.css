@@ -47,3 +47,14 @@ h1 { margin: 0; line-height: 1.2; }
 .banner.fry { background: rgba(255,194,26,.2); color: #3a2a00; border-color: var(--fry); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Crear usuario (W01 / W12 / M28) */
+.alterno { margin-top: 18px; padding-top: 14px; border-top: 1px solid #d8d2c5; }
+.alterno p { margin: 0 0 8px; color: #6a5f53; }
+a.btn { text-decoration: none; }
+.btn.claro { background: #efe9db; color: #241b14; }
+.login-card select { width: 100%; min-height: 50px; border: 2px solid #d8d2c5; border-radius: 12px; background: #fff; color: #241b14; padding: 0 14px; }
+.login-card .nota { color: #6a5f53; font-size: .92rem; margin: 0 0 14px; }
+.login-card .enlace { display: block; text-align: center; margin-top: 14px; color: #0b57d0; }
+.login-card .enviado h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.err-campo { color: #b3261e; font-weight: 650; font-size: .88rem; margin: 4px 0 0; }

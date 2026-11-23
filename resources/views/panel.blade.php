@@ -13,19 +13,11 @@
 
     <div class="modulos">
         @foreach ($modulos as $m)
-            @if ($m['disponible'])
-                <a class="modulo modulo--enlace" href="{{ route($m['ruta']) }}">
-                    <h2>{{ $m['titulo'] }}</h2>
-                    <p>{{ $m['detalle'] }}</p>
-                    <span class="etiqueta etiqueta--ok">Disponible</span>
-                </a>
-            @else
-                <article class="modulo modulo--pronto">
-                    <h2>{{ $m['titulo'] }}</h2>
-                    <p>{{ $m['detalle'] }}</p>
-                    <span class="etiqueta">Próximamente</span>
-                </article>
-            @endif
+            <a class="modulo modulo--enlace" href="{{ route($m['ruta']) }}">
+                <h2>{{ $m['titulo'] }}</h2>
+                <p>{{ $m['detalle'] }}</p>
+                <span class="etiqueta etiqueta--ok">Disponible</span>
+            </a>
         @endforeach
     </div>
 @endsection

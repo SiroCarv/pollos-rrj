@@ -9,6 +9,7 @@ import retrofit2.http.Query
 /** Una función por cada ruta de routes/api.php. La URL base termina en /api/. */
 interface ApiService {
     @POST("login") suspend fun login(@Body body: LoginRequest): LoginResponse
+    @POST("registro") suspend fun registro(@Body body: RegistroRequest): MensajeDto
     @POST("logout") suspend fun logout(): MensajeDto
 
     @GET("menu") suspend fun menu(): MenuDto

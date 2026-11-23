@@ -60,6 +60,12 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
         }
     }
 
+    /** SCRUM-38: crea la solicitud de cuenta (queda pendiente de aprobación; no inicia sesión). */
+    suspend fun registrar(servidor: String, datos: RegistroRequest): Resultado<MensajeDto> {
+        sesion.baseUrl = servidor
+        return llamar { it.registro(datos) }
+    }
+
     suspend fun cerrarSesion() {
         llamar { it.logout() }
         sesion.cerrar()

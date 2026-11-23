@@ -2,18 +2,16 @@
 
 namespace Database\Seeders;
 
-use App\Models\CompraProveedor;
 use App\Models\DetallePedido;
 use App\Models\Pedido;
 use App\Models\Producto;
-use App\Models\Proveedor;
 use App\Models\Usuario;
 use App\Models\ZonaDelivery;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Datos de DEMOSTRACIÓN para probar reportes y pantallas (5 jornadas de pedidos y compras de bebidas).
+ * Datos de DEMOSTRACIÓN para probar la app (5 jornadas de pedidos ya cobrados).
  * No se ejecuta con db:seed normal. Uso:  php artisan db:seed --class=DemoSeeder
  */
 class DemoSeeder extends Seeder
@@ -24,7 +22,6 @@ class DemoSeeder extends Seeder
         $cajera = Usuario::where('usuario', 'caja1')->firstOrFail();
         $platos = Producto::whereHas('categoria', fn ($q) => $q->whereIn('nombre', ['Pollo', 'Hamburguesa', 'Salchipapa']))->get();
         $zonas = ZonaDelivery::all();
-        $proveedor = Proveedor::first();
 
         for ($dia = 4; $dia >= 0; $dia--) {
             $fecha = Carbon::today()->subDays($dia);
@@ -74,13 +71,6 @@ class DemoSeeder extends Seeder
                 foreach ($lineas as [$p, $cant]) {
                     DetallePedido::create(['pedido_id' => $pedido->id, 'producto_id' => $p->id, 'cantidad' => $cant, 'pura_papa' => false,
                         'precio_unitario' => $p->precio, 'subtotal' => $cant * $p->precio]);
-                }
-            }
-
-            foreach ([['Coca-Cola 2 L', 12, 120], ['Fanta 2 L', 6, 54], ['Agua mineral 1 L', 12, 60]] as $k => [$nombre, $cant, $monto]) {
-                if (($dia + $k) % 2 === 0) {
-                    CompraProveedor::create(['proveedor_id' => $proveedor->id, 'usuario_id' => 1, 'fecha_trabajo' => $fecha->toDateString(),
-                        'producto_descripcion' => $nombre, 'cantidad' => $cant, 'precio_unitario' => $monto / $cant, 'total' => $monto]);
                 }
             }
         }

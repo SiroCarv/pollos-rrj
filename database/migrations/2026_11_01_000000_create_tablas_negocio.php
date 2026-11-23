@@ -5,9 +5,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Tablas del negocio según el diagrama de clases del proyecto (sprints 1 a 4):
- * categoria_producto, producto, zona_delivery, pedido, detalle_pedido,
- * arqueo_caja, proveedor y compra_proveedor.
+ * Tablas del negocio según el diagrama de clases del proyecto: categoria_producto, producto, zona_delivery,
+ * pedido, detalle_pedido, arqueo_caja, proveedor y compra_proveedor. Las tablas que no pertenecen a los Sprints 1 a 3
+ * (proveedor y compra_proveedor) se eliminan en la migración 2026_11_22_000000_ajustar_alcance_sprints_1_a_3.
  */
 return new class extends Migration
 {

@@ -159,23 +159,26 @@ Con esto tiene las mismas tablas y los mismos usuarios que tú, sin importar arc
 | Migración y `LoginSeeder` | Crean las tablas y los datos de prueba, iguales para todo el equipo |
 | `@csrf` en los formularios | Protección CSRF de Laravel |
 
-## Sprints 1 a 4 (panel web + API para la app Kotlin)
+## Sprints 1 a 3 (panel web + API para la app Kotlin)
 
 Laravel tiene **dos partes separadas**:
 
-- **Panel web** (Blade + sesión, solo la propietaria): `/login`, `/panel`, `/compras`, `/reportes/platos`, `/reportes/horas`, `/usuarios`.
-- **API JSON** (token Bearer, sin vistas) que consume la app Kotlin: `/api/login`, `/api/menu`, `/api/pedidos`, `/api/cocina`, `/api/caja`. La cajera y la cocina trabajan solo desde la app.
+- **Panel web** (Blade + sesión, solo la propietaria): `/login`, `/registro` (crear usuario, pública), `/panel`, `/usuarios` (roles y aprobación de cuentas) y `/zonas` (zonas de delivery y tarifas).
+- **API JSON** (token Bearer, sin vistas) que consume la app Kotlin: `/api/login`, `/api/registro`, `/api/menu`, `/api/pedidos`, `/api/cocina`, `/api/caja`. La cajera y la cocina trabajan solo desde la app.
 
 Después de copiar los archivos nuevos del proyecto, ejecutar en la carpeta `pollosrrj`:
 
 ```bash
 composer dump-autoload          # carga app/helpers.php
-php artisan migrate:fresh --seed   # recrea las tablas (incluye token_acceso) y carga menú, tarifas y usuarios de prueba (borra los datos)
-php artisan db:seed --class=DemoSeeder   # opcional: datos de demostración para los reportes
-php artisan test                # 46 pruebas
+php artisan migrate               # si ya tenías la base: aplica 2026_11_22_000000_ajustar_alcance_sprints_1_a_3 (quita compras/proveedores, agrega el estado de las cuentas y el rol solicitado)
+php artisan migrate:fresh --seed   # o recrea todo desde cero y carga menú, tarifas y usuarios de prueba (borra los datos)
+php artisan db:seed --class=DemoSeeder   # opcional: pedidos de demostración
+php artisan test                # 64 pruebas
 ```
 
 Usuarios de prueba (clave `Rrj2026*`): `admin` (propietaria, con los tres roles), `caja1` (cajera) y `cocina1` (cocina).
+
+Alcance: solo las historias de los Sprints 1 a 3 (login, canal y tipo de entrega, productos, roles, cola de cocina, estados del pedido, recargos, registro de usuarios con aprobación, tarifa de moto por barrio, recargo de lluvia, cobros efectivo/QR, arqueo y cierre de caja, y gestión de zonas de delivery). Lo de los Sprints 4 y 5 (reportes, compras de bebidas, anulaciones, etc.) no forma parte del sistema.
 
 Para probar la app Kotlin con el emulador, el servidor debe escuchar en todas las interfaces:
 
@@ -185,3 +188,15 @@ php artisan serve --host=0.0.0.0 --port=8000
 ```
 
 Si se usa Laragon (`pollosrrj.test`), el emulador no resuelve ese nombre: usar la IP del PC en la red (`ipconfig`) o `php artisan serve`.
+
+## Dominio propio (RF-01.3)
+
+El panel web se usa desde el navegador mediante un dominio, no con una IP:
+
+- **En desarrollo (Laragon):** el dominio es `http://pollosrrj.test`. Laragon lo crea solo a partir del nombre de la carpeta `pollosrrj`; `APP_URL` en `.env` ya apunta ahí.
+- **En producción:** con un dominio propio (por ejemplo `pollosrrj.com`, que se compra y se apunta al servidor desde el panel del proveedor de dominio):
+  1. Apuntar el dominio al servidor y configurar el sitio con la carpeta `public` como raíz.
+  2. Poner `APP_URL=https://pollosrrj.com`, `APP_ENV=production` y `APP_DEBUG=false` en el `.env` del servidor, y usar HTTPS.
+  3. En la app Android, escribir esa misma dirección en el campo «Servidor» del login (mantener presionado el título «Pollos RR&J» para verlo).
+
+La misma dirección sirve para el panel web (`/login`) y para la API de la app (`/api/...`); ambos usan la misma base de datos MySQL.

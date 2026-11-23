@@ -55,7 +55,7 @@ fun InicioPantalla(
             if (propietaria) {
                 BotonModulo("Caja y arqueo", onCaja)
                 HorizontalDivider()
-                Text("Reportes, menú y compras: en el panel web", style = MaterialTheme.typography.bodyMedium)
+                Text("Usuarios, roles y zonas de delivery: en el panel web", style = MaterialTheme.typography.bodyMedium)
             }
 
             Spacer(Modifier.height(24.dp))

@@ -74,6 +74,12 @@ class LoginController extends Controller
         }
 
         // La contraseña es correcta: ahora se revisa el estado de la cuenta.
+        if ($usuario->estado === Usuario::PENDIENTE) {
+            $this->fallo('Tu cuenta está pendiente de aprobación. La propietaria debe aprobarla antes de que puedas ingresar.');
+        }
+        if ($usuario->estado === Usuario::RECHAZADO) {
+            $this->fallo('Tu solicitud de acceso fue rechazada. Comunícate con la propietaria.');
+        }
         if (! $usuario->activo) {
             $this->fallo('Tu cuenta está desactivada. Comunícate con el administrador.');
         }

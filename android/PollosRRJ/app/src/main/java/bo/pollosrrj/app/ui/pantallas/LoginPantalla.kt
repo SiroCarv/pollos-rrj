@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +54,7 @@ private val BordeCampo = Color(0xFFD8D2C5)
  * queda oculto y se muestra manteniendo presionado el título "Pollos RR&J".
  */
 @Composable
-fun LoginPantalla(vm: LoginViewModel) {
+fun LoginPantalla(vm: LoginViewModel, onCrearUsuario: () -> Unit) {
     var verServidor by rememberSaveable { mutableStateOf(false) }
     val colorCampo = OutlinedTextFieldDefaults.colors(
         focusedTextColor = TintaPapel,
@@ -159,6 +160,11 @@ fun LoginPantalla(vm: LoginViewModel) {
                 ) { Text("Ingresar", fontWeight = FontWeight.Bold) }
             }
             MensajeError(vm.error)
+            if (!vm.cargando) {
+                TextButton(onClick = onCrearUsuario, modifier = Modifier.fillMaxWidth()) {
+                    Text("Crear usuario", fontWeight = FontWeight.Bold, color = TintaPapel)
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

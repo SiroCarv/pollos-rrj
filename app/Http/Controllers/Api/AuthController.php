@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\TokenAcceso;
 use App\Models\Usuario;
+use App\Services\RegistroUsuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -47,6 +48,12 @@ class AuthController extends Controller
 
             return response()->json(['message' => self::MSG_GENERICO], 401);
         }
+        if ($usuario->estado === Usuario::PENDIENTE) {
+            return response()->json(['message' => 'Su cuenta está pendiente de aprobación. La propietaria debe aprobarla antes de que pueda ingresar.'], 403);
+        }
+        if ($usuario->estado === Usuario::RECHAZADO) {
+            return response()->json(['message' => 'Su solicitud de acceso fue rechazada. Comuníquese con la propietaria.'], 403);
+        }
         if (! $usuario->activo) {
             return response()->json(['message' => 'Su cuenta está desactivada. Comuníquese con el administrador.'], 403);
         }
@@ -58,6 +65,15 @@ class AuthController extends Controller
         [, $token] = TokenAcceso::emitir($usuario, $datos['dispositivo'] ?? null);
 
         return response()->json(['token' => $token, 'usuario' => $this->usuario($usuario)]);
+    }
+
+    /** Crear usuario desde la app (M26, SCRUM-38): queda pendiente hasta que la propietaria la apruebe (M28). */
+    public function registro(Request $request, RegistroUsuario $registro): JsonResponse
+    {
+        $datos = $request->validate(RegistroUsuario::reglas(), RegistroUsuario::mensajes());
+        $registro->registrar($datos);
+
+        return response()->json(['message' => 'Solicitud enviada. La propietaria la revisará y le avisará cuando su acceso esté listo.'], 201);
     }
 
     public function yo(Request $request): JsonResponse

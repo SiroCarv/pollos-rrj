@@ -35,6 +35,7 @@ class LoginSeeder extends Seeder
                     'nombre_completo' => $nombre,
                     'password'        => Hash::make(self::CLAVE_DEMO),
                     'activo'          => true,
+                    'estado'          => Usuario::ACTIVO,
                 ]
             );
             $usuario->roles()->sync(collect($rolesUsuario)->map(fn ($r) => $roles[$r]->id)->all());

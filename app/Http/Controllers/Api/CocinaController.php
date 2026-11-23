@@ -21,7 +21,7 @@ class CocinaController extends Controller
         return response()->json(['pedidos' => PedidoResource::collection($pedidos)->resolve()]);
     }
 
-    /** Pendiente -> en preparación. Desde aquí el pedido ya no se puede anular (política de no devoluciones). */
+    /** Pendiente -> en preparación (SCRUM-32: cambio de estado del pedido). */
     public function iniciar(Pedido $pedido): JsonResponse
     {
         if ($pedido->estado !== 'pendiente') {

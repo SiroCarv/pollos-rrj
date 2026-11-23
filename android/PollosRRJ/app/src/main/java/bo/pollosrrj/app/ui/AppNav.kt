@@ -29,11 +29,13 @@ import bo.pollosrrj.app.ui.pantallas.LoginPantalla
 import bo.pollosrrj.app.ui.pantallas.PedidosDiaPantalla
 import bo.pollosrrj.app.ui.pantallas.PlatosPantalla
 import bo.pollosrrj.app.ui.pantallas.RegistradoPantalla
+import bo.pollosrrj.app.ui.pantallas.RegistroPantalla
 import bo.pollosrrj.app.ui.pantallas.ResumenPantalla
 import kotlinx.coroutines.launch
 
 // Rutas de la app
 private const val LOGIN = "login"
+private const val REGISTRO = "registro"
 private const val INICIO = "inicio"
 private const val PEDIDO = "pedido"                  // grupo con los pasos de "Nuevo pedido"
 private const val PEDIDO_PLATOS = "pedido/platos"
@@ -72,7 +74,12 @@ fun AppNav(app: PollosApp) {
     NavHost(navController = nav, startDestination = pantallaInicial) {
         composable(LOGIN) {
             val vm: LoginViewModel = viewModel(factory = fabrica { LoginViewModel(repo, sesion) })
-            LoginPantalla(vm)
+            LoginPantalla(vm, onCrearUsuario = { nav.navigate(REGISTRO) })
+        }
+
+        composable(REGISTRO) {
+            val vm: RegistroViewModel = viewModel(factory = fabrica { RegistroViewModel(repo, sesion) })
+            RegistroPantalla(vm, onVolver = { nav.popBackStack() })
         }
 
         composable(INICIO) {

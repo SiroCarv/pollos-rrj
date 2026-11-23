@@ -52,8 +52,8 @@ class LoginTest extends TestCase
         $this->get('/panel')
             ->assertOk()
             ->assertSee('Usuarios y roles')
-            ->assertSee('Compras de bebidas')
-            ->assertSee('Platos más vendidos')
+            ->assertSee('Zonas de delivery')
+            ->assertDontSee('Compras de bebidas')->assertDontSee('Platos más vendidos')
             ->assertDontSee('Nuevo pedido')->assertDontSee('Cola de cocina');
     }
 
@@ -62,7 +62,7 @@ class LoginTest extends TestCase
         $this->ingresar('caja1');
         $this->get('/panel')->assertOk()
             ->assertSee('Tu trabajo está en la app móvil')->assertSee('registrar y cobrar pedidos')
-            ->assertDontSee('Usuarios y roles')->assertDontSee('Compras de bebidas');
+            ->assertDontSee('Usuarios y roles')->assertDontSee('Zonas de delivery');
 
         $this->post('/logout');
 
@@ -105,6 +105,64 @@ class LoginTest extends TestCase
         // Con clave mala no se revela que la cuenta está desactivada.
         $this->ingresar('caja1', 'mala')
             ->assertSessionHasErrors(['usuario' => 'Usuario o contraseña incorrectos.']);
+    }
+
+    public function test_el_login_ofrece_crear_usuario_y_no_recuperar_contrasena(): void
+    {
+        $this->get('/login')->assertOk()->assertSee('Crear usuario')->assertDontSee('Olvidé mi contraseña');
+    }
+
+    public function test_crear_usuario_desde_la_web_queda_pendiente_y_no_entra_hasta_ser_aprobado(): void
+    {
+        $this->get('/registro')->assertOk()->assertSee('Rol solicitado')->assertSee('Cajera')->assertSee('Cocina')->assertDontSee('>Propietaria<', false);
+
+        $this->post('/registro', [
+            'nombre_completo' => 'María Rojas', 'usuario' => 'mrojas', 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => 'Cajera',
+        ])->assertRedirect('/registro/enviado');
+        $this->get('/registro/enviado')->assertOk()->assertSee('Solicitud');
+        $this->get('/registro/enviado')->assertRedirect('/login');   // solo se ve una vez
+
+        $u = Usuario::where('usuario', 'mrojas')->firstOrFail();
+        $this->assertEquals('pendiente', $u->estado);
+        $this->assertFalse($u->activo);
+        $this->assertEquals(0, $u->roles()->count());
+        $this->assertEquals('Cajera', $u->rolSolicitado->nombre);
+        $this->assertTrue(Hash::check('Clave2026*', $u->password));
+
+        $this->ingresar('mrojas', 'Clave2026*')->assertSessionHasErrors('usuario');
+        $this->assertGuest();
+        // Con clave mala no se revela que la cuenta existe ni que está pendiente.
+        $this->ingresar('mrojas', 'mala')->assertSessionHasErrors(['usuario' => 'Usuario o contraseña incorrectos.']);
+    }
+
+    public function test_el_registro_valida_los_datos(): void
+    {
+        $base = ['nombre_completo' => 'María Rojas', 'usuario' => 'mrojas', 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => 'Cocina'];
+
+        $this->post('/registro', array_merge($base, ['usuario' => 'admin']))->assertSessionHasErrors('usuario');            // ya existe
+        $this->post('/registro', array_merge($base, ['password_confirmation' => 'otra']))->assertSessionHasErrors('password');
+        $this->post('/registro', array_merge($base, ['password' => 'corta', 'password_confirmation' => 'corta']))->assertSessionHasErrors('password');
+        $this->post('/registro', array_merge($base, ['rol' => 'Propietaria']))->assertSessionHasErrors('rol');              // no se auto-asigna
+        $this->post('/registro', array_merge($base, ['usuario' => 'con espacio']))->assertSessionHasErrors('usuario');
+        $this->post('/registro', array_merge($base, ['nombre_completo' => '']))->assertSessionHasErrors('nombre_completo');
+        $this->assertDatabaseMissing('usuario', ['usuario' => 'mrojas']);
+    }
+
+    public function test_cuenta_aprobada_entra_y_la_rechazada_no(): void
+    {
+        $base = ['nombre_completo' => 'María Rojas', 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => 'Cocina'];
+        $this->post('/registro', array_merge($base, ['usuario' => 'mrojas']));
+        $this->post('/registro', array_merge($base, ['usuario' => 'jperez']));
+
+        $aprobada = Usuario::where('usuario', 'mrojas')->first();
+        $aprobada->update(['estado' => 'activo', 'activo' => true]);
+        $aprobada->roles()->sync([Rol::where('nombre', 'Cocina')->value('id')]);
+        Usuario::where('usuario', 'jperez')->update(['estado' => 'rechazado']);
+
+        $this->ingresar('jperez', 'Clave2026*')->assertSessionHasErrors(['usuario' => 'Tu solicitud de acceso fue rechazada. Comunícate con la propietaria.']);
+        $this->assertGuest();
+        $this->ingresar('mrojas', 'Clave2026*')->assertRedirect('/panel');
+        $this->assertAuthenticated();
     }
 
     public function test_usuario_sin_rol_no_entra(): void

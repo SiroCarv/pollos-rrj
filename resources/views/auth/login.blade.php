@@ -37,6 +37,11 @@
 
         <p class="err" role="alert">{{ $errors->first() }}</p>
         <button class="btn primary block" id="enviar" type="submit">Ingresar</button>
+
+        <div class="alterno">
+            <p>¿No tienes usuario?</p>
+            <a class="btn block" href="{{ route('registro') }}">Crear usuario</a>
+        </div>
     </form>
 </main>
 <script src="{{ asset('js/login.js') }}"></script>

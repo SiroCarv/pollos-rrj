@@ -14,15 +14,11 @@ use Illuminate\View\View;
 class PanelController extends Controller
 {
     /**
-     * Módulos del sistema. `ruta` null = todavía no construido (sprint 5, ver el plan de sprints).
+     * Módulos del panel web: solo los que piden las historias de los Sprints 1 a 3.
      */
     private const MODULOS = [
-        ['titulo' => 'Compras de bebidas',    'detalle' => 'Compras al proveedor de bebidas con cantidad y monto.',              'roles' => ['Propietaria'], 'ruta' => 'compras.index'],
-        ['titulo' => 'Platos más vendidos',   'detalle' => 'Pollo, salchipapas y hamburguesas por fecha de trabajo.',            'roles' => ['Propietaria'], 'ruta' => 'reportes.platos'],
-        ['titulo' => 'Horas de mayor demanda', 'detalle' => 'Cantidad de pedidos por hora en un rango de días.',                 'roles' => ['Propietaria'], 'ruta' => 'reportes.horas'],
-        ['titulo' => 'Usuarios y roles',      'detalle' => 'Asignación de los roles de propietaria, cajera y cocina.',           'roles' => ['Propietaria'], 'ruta' => 'usuarios.index'],
-        ['titulo' => 'Resumen del día e historial', 'detalle' => 'Dashboard con ventas, efectivo, QR y búsqueda de pedidos (sprint 5).', 'roles' => ['Propietaria'], 'ruta' => null],
-        ['titulo' => 'Menú y tarifas',        'detalle' => 'Edición de ítems, precios y tarifas de delivery (sprint 5).',        'roles' => ['Propietaria'], 'ruta' => null],
+        ['titulo' => 'Zonas de delivery', 'detalle' => 'Barrios y tarifa de la moto: agregar, editar y eliminar zonas.',                              'roles' => ['Propietaria'], 'ruta' => 'zonas.index'],
+        ['titulo' => 'Usuarios y roles',  'detalle' => 'Roles de propietaria, cajera y cocina; aprobación de cuentas nuevas.',                           'roles' => ['Propietaria'], 'ruta' => 'usuarios.index'],
     ];
 
     /** "/" lleva al panel si hay sesión, o al login si no. */
@@ -38,7 +34,6 @@ class PanelController extends Controller
 
         $modulos = collect(self::MODULOS)
             ->filter(fn (array $m) => $roles->intersect($m['roles'])->isNotEmpty())
-            ->map(fn (array $m) => $m + ['disponible' => $m['ruta'] !== null])
             ->values();
 
         $soloApp = $modulos->isEmpty();
