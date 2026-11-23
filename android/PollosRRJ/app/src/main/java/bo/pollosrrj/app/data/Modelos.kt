@@ -19,6 +19,15 @@ data class LoginResponse(val token: String, val usuario: UsuarioDto)
 
 data class MensajeDto(val message: String?)
 
+/** SCRUM-38: solicitud de cuenta nueva; queda pendiente hasta que la propietaria la aprueba. */
+data class RegistroRequest(
+    @SerializedName("nombre_completo") val nombreCompleto: String,
+    val usuario: String,
+    val password: String,
+    @SerializedName("password_confirmation") val passwordConfirmation: String,
+    val rol: String,
+)
+
 /** Cuerpo de los errores de Laravel: { message, errors: { campo: [mensajes] } }. */
 data class ErrorBody(val message: String?, val errors: Map<String, List<String>>?)
 
@@ -162,11 +171,10 @@ data class ConteoRequest(val conteo: Map<String, Int>, val observaciones: String
 data class CajaResultadoDto(
     @SerializedName("fecha_trabajo") val fechaTrabajo: String,
     @SerializedName("caja_inicial") val cajaInicial: Double,
-    @SerializedName("total_ventas") val totalVentas: Double,
     @SerializedName("total_efectivo") val totalEfectivo: Double,
     @SerializedName("total_qr") val totalQr: Double,
     @SerializedName("delivery_qr") val deliveryQr: Double,
-    @SerializedName("delivery_efectivo") val deliveryEfectivo: Double,
+    @SerializedName("total_recaudado") val totalRecaudado: Double,
     val esperado: Double,
     val contado: Double,
     val diferencia: Double,

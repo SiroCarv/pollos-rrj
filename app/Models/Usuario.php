@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
@@ -16,7 +17,11 @@ class Usuario extends Authenticatable
     const CREATED_AT = 'creado_en';
     const UPDATED_AT = null;               // la tabla no tiene columna de actualización
 
-    protected $fillable = ['nombre_completo', 'usuario', 'password', 'activo'];
+    public const PENDIENTE = 'pendiente';
+    public const ACTIVO = 'activo';
+    public const RECHAZADO = 'rechazado';
+
+    protected $fillable = ['nombre_completo', 'usuario', 'password', 'activo', 'estado', 'rol_solicitado_id'];
 
     protected $hidden = ['password'];
 
@@ -25,6 +30,17 @@ class Usuario extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Rol::class, 'usuario_rol', 'usuario_id', 'rol_id');
+    }
+
+    /** Rol que pidió al registrarse (cajera o cocina); la propietaria lo confirma al aprobar la cuenta. */
+    public function rolSolicitado(): BelongsTo
+    {
+        return $this->belongsTo(Rol::class, 'rol_solicitado_id');
+    }
+
+    public function estaPendiente(): bool
+    {
+        return $this->estado === self::PENDIENTE;
     }
 
     /** ¿Tiene alguno de estos roles? */

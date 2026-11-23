@@ -4,12 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\CategoriaProducto;
 use App\Models\Producto;
-use App\Models\Proveedor;
 use App\Models\ZonaDelivery;
 use Illuminate\Database\Seeder;
 
 /**
- * Menú, tarifas de delivery y proveedor de bebidas con los valores del perfil (puntos 3.1.1 y RF-02, RF-04, RF-06).
+ * Menú y tarifas de delivery con los valores del perfil (puntos 3.1.1 y RF-02, RF-04).
  */
 class NegocioSeeder extends Seeder
 {
@@ -44,6 +43,5 @@ class NegocioSeeder extends Seeder
             ZonaDelivery::updateOrCreate(['nombre' => $nombre], ['tarifa_base' => $tarifa, 'recargo_lluvia' => 1, 'activo' => true]);
         }
 
-        Proveedor::firstOrCreate(['nombre' => 'Distribuidora de bebidas']);
     }
 }

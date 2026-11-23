@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:30,1');
+Route::post('registro', [AuthController::class, 'registro'])->middleware('throttle:10,1');   // M26: queda pendiente de aprobación
 
 Route::middleware('token')->group(function () {
     Route::get('yo', [AuthController::class, 'yo']);

@@ -2,21 +2,26 @@
 
 namespace Tests\Feature;
 
-use App\Models\CompraProveedor;
+use App\Models\Pedido;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Models\ZonaDelivery;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\ConPedidos;
 use Tests\TestCase;
 
 /**
- * Panel web de la propietaria (Blade + sesión): compras de bebidas, reportes y roles.
+ * Panel web de la propietaria (Blade + sesión) con lo que piden los Sprints 1 a 3:
+ * usuarios y roles (SCRUM-37), aprobación de cuentas (SCRUM-38) y zonas de delivery (SCRUM-40).
  * Ejecutar con:  php artisan test --filter=PanelWebTest
  */
 class PanelWebTest extends TestCase
 {
     use ConPedidos, RefreshDatabase;
+
+    private const RUTAS_PANEL = ['/usuarios', '/zonas', '/zonas/nueva'];
 
     protected function setUp(): void
     {
@@ -29,68 +34,62 @@ class PanelWebTest extends TestCase
         return $this->actingAs(Usuario::where('usuario', $usuario)->firstOrFail());
     }
 
-    public function test_compra_de_bebidas_se_guarda_con_precio_unitario(): void
-    {
-        $this->comoWeb('admin');
-        $this->post('/compras', [
-            'proveedor_id' => 1, 'producto_descripcion' => 'Coca-Cola 2 L', 'cantidad' => 12, 'total' => 120, 'fecha_trabajo' => now()->toDateString(),
-        ])->assertRedirect('/compras');
-
-        $c = CompraProveedor::first();
-        $this->assertEquals(10, $c->precio_unitario);
-        $this->get('/compras')->assertOk()->assertSee('Coca-Cola 2 L')->assertSee('Bs 120');
-    }
-
-    public function test_compra_invalida_se_rechaza(): void
-    {
-        $this->comoWeb('admin');
-        $this->post('/compras', ['proveedor_id' => 1, 'producto_descripcion' => '', 'cantidad' => 0, 'total' => -5, 'fecha_trabajo' => now()->addDay()->toDateString()])
-            ->assertSessionHasErrors(['producto_descripcion', 'cantidad', 'total', 'fecha_trabajo']);
-        $this->assertEquals(0, CompraProveedor::count());
-    }
-
-    public function test_reportes_de_platos_y_de_horas_con_pedidos_hechos_desde_la_app(): void
-    {
-        // Los pedidos los registra la cajera desde la app (API); la propietaria los ve en el panel web.
-        $this->apiComo('caja1');
-        $this->pedidoDelMockup();   // 1 pollo (pierna) + 1 pollo (pecho) + 1 salchipapa
-        $this->pedidoDelMockup();
-
-        $this->comoWeb('admin');
-        $this->get('/reportes/platos')->assertOk()->assertSee('Total del rango')->assertViewHas('totales', ['Pollo' => 4, 'Salchipapa' => 2, 'Hamburguesa' => 0]);
-        $this->get('/reportes/horas')->assertOk()->assertViewHas('horas', fn ($h) => array_sum($h) === 2)->assertSee('Hora de mayor demanda');
-        $this->get('/reportes/horas?desde=2026-01-10&hasta=2026-01-01')->assertSessionHasErrors('hasta');
-    }
+    // ---------- Acceso al panel ----------
 
     public function test_el_panel_web_es_solo_de_la_propietaria(): void
     {
         foreach (['caja1', 'cocina1'] as $u) {
             $this->comoWeb($u);
-            foreach (['/compras', '/reportes/platos', '/reportes/horas', '/usuarios'] as $ruta) {
+            foreach (self::RUTAS_PANEL as $ruta) {
                 $this->get($ruta)->assertForbidden();
             }
         }
 
         $this->comoWeb('admin');
-        foreach (['/compras', '/reportes/platos', '/reportes/horas', '/usuarios'] as $ruta) {
+        foreach (self::RUTAS_PANEL as $ruta) {
             $this->get($ruta)->assertOk();
         }
     }
 
-    public function test_las_pantallas_de_la_app_ya_no_existen_en_la_web(): void
+    public function test_la_pantalla_sin_permiso_solo_nombra_lo_que_existe(): void
     {
-        $this->comoWeb('admin');
-        foreach (['/pedidos', '/pedidos/nuevo/platos', '/cocina', '/caja'] as $ruta) {
-            $this->get($ruta)->assertNotFound();
-        }
+        $this->comoWeb('caja1')->get('/zonas')->assertForbidden()
+            ->assertSee('No tiene permiso para esta sección')
+            ->assertSee('zonas de delivery')->assertDontSee('reportes')->assertDontSee('compras');
     }
 
     public function test_el_invitado_no_entra_a_ninguna_pantalla(): void
     {
-        foreach (['/panel', '/compras', '/reportes/platos', '/usuarios'] as $ruta) {
+        foreach (['/panel', '/usuarios', '/zonas', '/zonas/nueva'] as $ruta) {
             $this->get($ruta)->assertRedirect('/login');
         }
     }
+
+    public function test_lo_de_los_sprints_4_y_5_ya_no_existe(): void
+    {
+        $this->comoWeb('admin');
+        // Compras de bebidas, reportes, resumen/historial y menú: fuera del alcance (solo Sprints 1 a 3).
+        foreach (['/compras', '/reportes/platos', '/reportes/horas', '/resumen', '/historial', '/menu'] as $ruta) {
+            $this->get($ruta)->assertNotFound();
+        }
+        // Las pantallas de la app tampoco están en la web.
+        foreach (['/pedidos', '/pedidos/nuevo/platos', '/cocina', '/caja'] as $ruta) {
+            $this->get($ruta)->assertNotFound();
+        }
+        $this->assertFalse(Schema::hasTable('compra_proveedor'));
+        $this->assertFalse(Schema::hasTable('proveedor'));
+        $this->assertFalse(Schema::hasColumn('pedido', 'tiempo_espera_min'));
+    }
+
+    public function test_el_panel_solo_ofrece_zonas_y_usuarios(): void
+    {
+        $this->comoWeb('admin')->get('/panel')->assertOk()
+            ->assertSee('Zonas de delivery')->assertSee('Usuarios y roles')
+            ->assertDontSee('Próximamente')->assertDontSee('Compras de bebidas')->assertDontSee('Platos más vendidos')
+            ->assertDontSee('Menú y tarifas')->assertDontSee('Resumen del día');
+    }
+
+    // ---------- Usuarios y roles (SCRUM-37) ----------
 
     public function test_la_propietaria_asigna_roles_pero_no_se_quita_el_suyo(): void
     {
@@ -107,5 +106,151 @@ class PanelWebTest extends TestCase
         $admin = Usuario::where('usuario', 'admin')->first();
         $this->post("/usuarios/{$admin->id}/roles", ['roles' => [$rolCajera]])->assertSessionHasErrors('roles');
         $this->assertTrue($admin->fresh()->tieneRol('Propietaria'));
+    }
+
+    public function test_la_propietaria_tiene_los_tres_roles(): void
+    {
+        $this->assertEquals(['Cajera', 'Cocina', 'Propietaria'], Usuario::where('usuario', 'admin')->first()->roles->pluck('nombre')->sort()->values()->all());
+    }
+
+    // ---------- Aprobación de cuentas (SCRUM-38) ----------
+
+    private function solicitud(string $usuario = 'mrojas', string $rol = 'Cocina'): Usuario
+    {
+        $this->postJson('/api/registro', [
+            'nombre_completo' => 'María Rojas', 'usuario' => $usuario, 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => $rol,
+        ])->assertCreated();
+
+        return Usuario::where('usuario', $usuario)->firstOrFail();
+    }
+
+    public function test_la_propietaria_ve_las_solicitudes_y_aprueba_con_el_rol_pedido(): void
+    {
+        $nueva = $this->solicitud();
+
+        $this->comoWeb('admin')->get('/usuarios')->assertOk()
+            ->assertSee('mrojas')->assertSee('Pendiente')->assertSee('Aprobar')->assertSee('Rechazar')->assertSee('solicitud de acceso pendiente');
+
+        $this->post("/usuarios/{$nueva->id}/aprobar")->assertSessionHas('ok');
+
+        $nueva->refresh();
+        $this->assertEquals('activo', $nueva->estado);
+        $this->assertTrue($nueva->activo);
+        $this->assertEquals(['Cocina'], $nueva->roles->pluck('nombre')->all());
+        $this->post("/usuarios/{$nueva->id}/aprobar")->assertSessionHasErrors('usuario');   // ya estaba aprobada
+    }
+
+    public function test_la_propietaria_rechaza_una_solicitud(): void
+    {
+        $nueva = $this->solicitud('jperez', 'Cajera');
+
+        $this->comoWeb('admin')->post("/usuarios/{$nueva->id}/rechazar")->assertSessionHas('ok');
+
+        $nueva->refresh();
+        $this->assertEquals('rechazado', $nueva->estado);
+        $this->assertFalse($nueva->activo);
+        $this->assertEquals(0, $nueva->roles()->count());
+        $this->post("/usuarios/{$nueva->id}/rechazar")->assertSessionHasErrors('usuario');
+    }
+
+    public function test_no_se_asignan_roles_a_una_cuenta_sin_aprobar(): void
+    {
+        $nueva = $this->solicitud();
+        $this->comoWeb('admin')->post("/usuarios/{$nueva->id}/roles", ['roles' => [Rol::where('nombre', 'Cajera')->value('id')]])->assertSessionHasErrors('roles');
+        $this->assertEquals(0, $nueva->roles()->count());
+    }
+
+    public function test_cajera_y_cocina_no_pueden_aprobar_cuentas(): void
+    {
+        $nueva = $this->solicitud();
+        foreach (['caja1', 'cocina1'] as $u) {
+            $this->comoWeb($u)->post("/usuarios/{$nueva->id}/aprobar")->assertForbidden();
+            $this->post("/usuarios/{$nueva->id}/rechazar")->assertForbidden();
+        }
+        $this->assertEquals('pendiente', $nueva->fresh()->estado);
+    }
+
+    // ---------- Zonas de delivery (SCRUM-40) ----------
+
+    public function test_la_lista_de_zonas_muestra_los_barrios_y_sus_tarifas(): void
+    {
+        $this->comoWeb('admin')->get('/zonas')->assertOk()
+            ->assertSee('Villa Sol 1')->assertSee('Viana')->assertSee('Bs 8')->assertSee('Jorori')->assertSee('Bs 10')
+            ->assertSee('Nueva zona')->assertSee('Editar')->assertSee('Eliminar');
+    }
+
+    public function test_agregar_una_zona(): void
+    {
+        $this->comoWeb('admin')->post('/zonas', ['nombre' => 'Los Pinos', 'tarifa_base' => 9, 'activo' => '1'])->assertRedirect('/zonas');
+
+        $zona = ZonaDelivery::where('nombre', 'Los Pinos')->firstOrFail();
+        $this->assertEquals(9, $zona->tarifa_base);
+        $this->assertEquals(1, $zona->recargo_lluvia);
+        $this->assertTrue($zona->activo);
+        $this->get('/zonas')->assertSee('Los Pinos');
+
+        // La app ya la ve al armar un pedido nuevo.
+        $this->apiComo('caja1')->getJson('/api/menu')->assertOk()->assertJsonCount(7, 'zonas');
+    }
+
+    public function test_la_zona_no_puede_quedar_vacia_ni_repetirse(): void
+    {
+        $this->comoWeb('admin');
+        $this->post('/zonas', ['nombre' => '', 'tarifa_base' => 5])->assertSessionHasErrors('nombre');
+        $this->post('/zonas', ['nombre' => 'Viana', 'tarifa_base' => 5])->assertSessionHasErrors('nombre');
+        $this->post('/zonas', ['nombre' => 'Nueva', 'tarifa_base' => 0])->assertSessionHasErrors('tarifa_base');
+        $this->post('/zonas', ['nombre' => 'Nueva', 'tarifa_base' => 'mucho'])->assertSessionHasErrors('tarifa_base');
+        $this->assertEquals(6, ZonaDelivery::count());
+    }
+
+    public function test_editar_una_zona_cambia_la_tarifa_de_los_pedidos_nuevos_pero_no_la_de_los_anteriores(): void
+    {
+        $viana = ZonaDelivery::where('nombre', 'Viana')->first();
+        $antes = $this->apiComo('caja1')->pedidoDelMockup();          // 58 + 8 + 1 = 67
+
+        $this->comoWeb('admin')->get("/zonas/{$viana->id}/editar")->assertOk()->assertSee('Viana');
+        $this->put("/zonas/{$viana->id}", ['nombre' => 'Viana', 'tarifa_base' => 12, 'recargo_lluvia' => 2, 'activo' => '1'])->assertRedirect('/zonas');
+
+        $this->assertEquals(12, $viana->fresh()->tarifa_base);
+        $this->apiComo('caja1');
+        $this->assertEquals(72, $this->pedidoDelMockup()->total);     // 58 + 12 + 2
+        $this->assertEquals(67, $antes->fresh()->total);
+        $this->assertEquals(9, $antes->fresh()->costo_delivery);
+    }
+
+    public function test_una_zona_se_puede_editar_conservando_su_nombre_y_pausar(): void
+    {
+        $viana = ZonaDelivery::where('nombre', 'Viana')->first();
+        $this->comoWeb('admin')->put("/zonas/{$viana->id}", ['nombre' => 'Viana', 'tarifa_base' => 8])->assertSessionHasNoErrors();
+
+        // Sin marcar «Zona activa»: queda pausada y la app ya no la ofrece.
+        $this->assertFalse($viana->fresh()->activo);
+        $this->get('/zonas')->assertSee('Pausada');
+        $this->apiComo('caja1')->getJson('/api/menu')->assertJsonCount(5, 'zonas');
+        $this->postJson('/api/pedidos/calcular', ['platos' => [['producto_id' => $this->idProducto('Hamburguesa'), 'cantidad' => 1]], 'tipo_entrega' => 'delivery', 'zona_id' => $viana->id])
+            ->assertStatus(422)->assertJsonValidationErrors('zona_id');
+    }
+
+    public function test_eliminar_una_zona_pide_confirmacion_y_conserva_el_historial(): void
+    {
+        $viana = ZonaDelivery::where('nombre', 'Viana')->first();
+        $pedido = $this->apiComo('caja1')->pedidoDelMockup();
+
+        $this->comoWeb('admin')->get("/zonas/{$viana->id}/eliminar")->assertOk()
+            ->assertSee('Viana (Bs 8)')->assertSee('Los pedidos anteriores conservan su tarifa y su historial.');
+        $this->delete("/zonas/{$viana->id}")->assertRedirect('/zonas');
+
+        // Baja lógica: ya no aparece en la lista ni en la app, pero el pedido anterior sigue con su barrio y su tarifa.
+        $this->get('/zonas')->assertDontSee("/zonas/{$viana->id}/editar", false);   // ya no está en la tabla
+        $this->assertSoftDeleted('zona_delivery', ['id' => $viana->id, 'activo' => false]);   // se desactiva y no se borra
+        $this->apiComo('caja1')->getJson('/api/menu')->assertJsonCount(5, 'zonas');
+        $this->getJson("/api/pedidos/{$pedido->id}")->assertOk()->assertJsonPath('zona', 'Viana')->assertJsonPath('total', 67);
+        $this->postJson('/api/pedidos', $this->cuerpoMockup())->assertStatus(422)->assertJsonValidationErrors('zona_id');
+
+        // Se puede volver a crear una zona con el mismo nombre.
+        $this->comoWeb('admin')->post('/zonas', ['nombre' => 'Viana', 'tarifa_base' => 8, 'activo' => '1'])->assertSessionHasNoErrors();
+        $this->assertEquals(1, ZonaDelivery::where('nombre', 'Viana')->count());
+        $this->get("/zonas/{$viana->id}/editar")->assertNotFound();
+        $this->assertEquals(1, Pedido::count());
     }
 }

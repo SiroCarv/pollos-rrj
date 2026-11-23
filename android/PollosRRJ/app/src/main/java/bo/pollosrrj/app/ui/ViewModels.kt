@@ -16,6 +16,7 @@ import bo.pollosrrj.app.data.MenuDto
 import bo.pollosrrj.app.data.PedidoDto
 import bo.pollosrrj.app.data.PedidoRequest
 import bo.pollosrrj.app.data.PlatoItem
+import bo.pollosrrj.app.data.RegistroRequest
 import bo.pollosrrj.app.data.Repositorio
 import bo.pollosrrj.app.data.Resultado
 import bo.pollosrrj.app.data.Sesion
@@ -53,6 +54,43 @@ class LoginViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel(
             if (r is Resultado.Error) {
                 error = r.mensaje
                 clave = ""
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Crear usuario (M26 y M28): la cuenta queda pendiente hasta que la propietaria la apruebe
+// ---------------------------------------------------------------------------------------------
+class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel() {
+    private val servidor = sesion.baseUrl
+    var nombre by mutableStateOf("")
+    var usuario by mutableStateOf("")
+    var clave by mutableStateOf("")
+    var confirmar by mutableStateOf("")
+    var rol by mutableStateOf("Cajera")
+    var cargando by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var enviado by mutableStateOf(false)
+        private set
+
+    fun enviar() {
+        error = when {
+            nombre.isBlank() || usuario.isBlank() || clave.isBlank() || confirmar.isBlank() -> "Complete todos los campos."
+            clave.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
+            clave != confirmar -> "Las contraseñas no coinciden."
+            else -> null
+        }
+        if (error != null) return
+        cargando = true
+        viewModelScope.launch {
+            val r = repo.registrar(servidor, RegistroRequest(nombre.trim(), usuario.trim(), clave, confirmar, rol))
+            cargando = false
+            when (r) {
+                is Resultado.Ok -> enviado = true
+                is Resultado.Error -> error = r.mensaje
             }
         }
     }

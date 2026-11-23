@@ -138,7 +138,7 @@ private fun ResultadoArqueo(r: CajaResultadoDto, cargando: Boolean, onCerrar: ()
     }
     Text("Fecha de trabajo: ${fechaCorta(r.fechaTrabajo)}", fontWeight = FontWeight.Bold)
     FilaValor("Caja inicial", bs(r.cajaInicial))
-    FilaValor("Ventas en efectivo (sin delivery)", bs(r.esperado - r.cajaInicial))
+    FilaValor("Ventas en efectivo (sin delivery)", bs(r.totalEfectivo))
     HorizontalDivider()
     FilaValor("Efectivo esperado", bs(r.esperado), negrita = true)
     FilaValor("Efectivo contado", bs(r.contado), negrita = true)
@@ -156,9 +156,15 @@ private fun ResultadoArqueo(r: CajaResultadoDto, cargando: Boolean, onCerrar: ()
 
     Spacer(Modifier.height(8.dp))
     Text("Cobrado por QR", fontWeight = FontWeight.Bold)
-    FilaValor("Total QR", bs(r.totalQr))
-    FilaValor("Delivery de pedidos por QR", bs(r.deliveryQr))
+    FilaValor("Total QR (incluye delivery)", bs(r.totalQr))
+    FilaValor("De ese QR, delivery", bs(r.deliveryQr))
     Text("Delivery QR: transferir al motoquero", style = MaterialTheme.typography.bodySmall)
+
+    HorizontalDivider()
+    Text("Resumen de la jornada", fontWeight = FontWeight.Bold)
+    FilaValor("Efectivo (ventas, sin delivery)", bs(r.totalEfectivo))
+    FilaValor("QR (incluye delivery)", bs(r.totalQr))
+    FilaValor("TOTAL RECAUDADO", bs(r.totalRecaudado), grande = true, negrita = true)
 
     Spacer(Modifier.height(8.dp))
     Boton(onClick = onCerrar, enabled = !cargando, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Cerrar jornada") }

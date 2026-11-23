@@ -138,7 +138,7 @@ class PedidoController extends Controller
             'cliente_nombre'        => ['nullable', 'string', 'max:100'],
             'cliente_telefono'      => ['nullable', 'string', 'max:20'],
             // Flujo alterno de CU-10: delivery sin barrio no continúa.
-            'zona_id'               => ['nullable', 'required_if:tipo_entrega,delivery', Rule::exists('zona_delivery', 'id')->where('activo', true)],
+            'zona_id'               => ['nullable', 'required_if:tipo_entrega,delivery', Rule::exists('zona_delivery', 'id')->where('activo', true)->whereNull('deleted_at')],
             'lluvia'                => ['nullable', 'boolean'],
             'metodo_pago'           => $cobro ? ['required', Rule::in(['efectivo', 'qr'])] : ['prohibited'],
             'monto_recibido'        => $cobro ? ['nullable', 'required_if:metodo_pago,efectivo', 'numeric', 'min:0', 'max:100000'] : ['prohibited'],

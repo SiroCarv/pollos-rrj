@@ -208,7 +208,6 @@ private fun DetalleCocina(vm: DetalleViewModel, p: PedidoDto, sesion: Sesion, on
         }
         if (p.estado == "en_preparacion") {
             Boton(onClick = { vm.listo() }, enabled = !vm.cargando, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Marcar como listo") }
-            Text("Ya no se puede anular este pedido", style = MaterialTheme.typography.bodySmall)
         }
     }
     if (p.estado != "en_preparacion") {

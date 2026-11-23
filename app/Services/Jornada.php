@@ -6,8 +6,8 @@ use App\Models\ArqueoCaja;
 use Illuminate\Support\Carbon;
 
 /**
- * Fecha de trabajo: el negocio atiende de noche y puede pasar de la medianoche, por eso cada pedido,
- * compra y arqueo se asigna a la fecha en que empezó la jornada (no a la que marca el reloj).
+ * Fecha de trabajo: el negocio atiende de noche y puede pasar de la medianoche, por eso cada pedido
+ * y cada arqueo se asigna a la fecha en que empezó la jornada (no a la que marca el reloj).
  */
 class Jornada
 {

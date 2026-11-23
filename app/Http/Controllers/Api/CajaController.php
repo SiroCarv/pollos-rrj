@@ -96,11 +96,10 @@ class CajaController extends Controller
         return [
             'fecha_trabajo'    => $j->fecha_trabajo->toDateString(),
             'caja_inicial'     => (float) $j->caja_inicial,
-            'total_ventas'     => (float) $j->total_ventas_sistema,
-            'total_efectivo'   => (float) $j->total_efectivo_sistema,
-            'total_qr'         => (float) $j->total_qr_sistema,
-            'delivery_qr'      => (float) $j->total_delivery_qr,
-            'delivery_efectivo' => $this->deliveryEfectivo($j),
+            'total_efectivo'   => (float) $j->total_efectivo_sistema,   // ventas en efectivo SIN delivery
+            'total_qr'         => (float) $j->total_qr_sistema,         // cobrado por QR, CON delivery
+            'delivery_qr'      => (float) $j->total_delivery_qr,        // parte del QR que se transfiere al motoquero
+            'total_recaudado'  => (float) $j->total_ventas_sistema,     // efectivo (sin delivery) + QR
             'esperado'         => $this->esperado($j),
             'contado'          => (float) $j->efectivo_contado,
             'diferencia'       => $dif,
@@ -111,28 +110,29 @@ class CajaController extends Controller
     /** Efectivo esperado = caja inicial + ventas en efectivo sin la tarifa de delivery (la cobra el motoquero). */
     private function esperado(ArqueoCaja $j): float
     {
-        return (float) $j->caja_inicial + (float) $j->total_efectivo_sistema - $this->deliveryEfectivo($j);
-    }
-
-    private function deliveryEfectivo(ArqueoCaja $j): float
-    {
-        return (float) $this->ventas($j)->where('metodo_pago', 'efectivo')->sum('costo_delivery');
+        return (float) $j->caja_inicial + (float) $j->total_efectivo_sistema;
     }
 
     private function ventas(ArqueoCaja $j)
     {
-        return Pedido::where('fecha_trabajo', $j->fecha_trabajo->toDateString())->where('pagado', true)->where('estado', '!=', 'anulado')->get();
+        return Pedido::where('fecha_trabajo', $j->fecha_trabajo->toDateString())->where('pagado', true)->get();
     }
 
     private function totales(ArqueoCaja $j): array
     {
         $v = $this->ventas($j);
+        $efectivo = $v->where('metodo_pago', 'efectivo');
+        $qr = $v->where('metodo_pago', 'qr');
+
+        // Informe 4.3.1 y RF-05.2: el efectivo va sin delivery (lo cobra el motoquero en mano), el QR va con delivery
+        // y el total recaudado es efectivo + QR.
+        $efectivoSinDelivery = $efectivo->sum('total') - $efectivo->sum('costo_delivery');
 
         return [
-            'total_ventas_sistema'   => $v->sum('total'),
-            'total_efectivo_sistema' => $v->where('metodo_pago', 'efectivo')->sum('total'),
-            'total_qr_sistema'       => $v->where('metodo_pago', 'qr')->sum('total'),
-            'total_delivery_qr'      => $v->where('metodo_pago', 'qr')->sum('costo_delivery'),
+            'total_efectivo_sistema' => $efectivoSinDelivery,
+            'total_qr_sistema'       => $qr->sum('total'),
+            'total_delivery_qr'      => $qr->sum('costo_delivery'),
+            'total_ventas_sistema'   => $efectivoSinDelivery + $qr->sum('total'),
         ];
     }
 }

@@ -1,7 +1,7 @@
 # Pollos RR&J — app móvil (Kotlin, Android)
 
 App nativa para la **cajera**, la **cocina** y la **propietaria** (caja y arqueo). Consume la API JSON de Laravel (`/api/...`) con un token Bearer.
-El panel web de Laravel (compras, reportes, usuarios y roles) es aparte y no se usa desde la app.
+El panel web de Laravel (usuarios y roles, aprobación de cuentas y zonas de delivery) es aparte y no se usa desde la app. Desde la app cualquiera puede pedir una cuenta con «Crear usuario»; queda pendiente hasta que la propietaria la aprueba.
 
 - Kotlin + Jetpack Compose (Material 3), Navigation Compose, ViewModel
 - Retrofit + OkHttp + Gson

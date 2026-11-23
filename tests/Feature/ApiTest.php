@@ -75,6 +75,57 @@ class ApiTest extends TestCase
         $this->getJson('/api/yo')->assertStatus(401);
     }
 
+    // ---------- Crear usuario con aprobación (SCRUM-38) ----------
+
+    private function datosRegistro(array $cambios = []): array
+    {
+        return array_merge(['nombre_completo' => 'María Rojas', 'usuario' => 'mrojas', 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => 'Cajera'], $cambios);
+    }
+
+    public function test_registro_crea_una_cuenta_pendiente_sin_token_ni_roles(): void
+    {
+        $this->postJson('/api/registro', $this->datosRegistro())->assertCreated()->assertJsonStructure(['message'])->assertJsonMissingPath('token');
+
+        $u = Usuario::where('usuario', 'mrojas')->firstOrFail();
+        $this->assertEquals('pendiente', $u->estado);
+        $this->assertFalse($u->activo);
+        $this->assertEquals(0, $u->roles()->count());
+        $this->assertEquals('Cajera', $u->rolSolicitado->nombre);
+        $this->assertEquals(0, TokenAcceso::count());
+    }
+
+    public function test_cuenta_pendiente_o_rechazada_no_inicia_sesion_en_la_app(): void
+    {
+        $this->postJson('/api/registro', $this->datosRegistro())->assertCreated();
+
+        $this->postJson('/api/login', ['usuario' => 'mrojas', 'password' => 'Clave2026*'])
+            ->assertStatus(403)->assertJsonPath('message', 'Su cuenta está pendiente de aprobación. La propietaria debe aprobarla antes de que pueda ingresar.');
+        $this->postJson('/api/login', ['usuario' => 'mrojas', 'password' => 'mala'])->assertStatus(401);   // clave mala: mensaje genérico
+
+        Usuario::where('usuario', 'mrojas')->update(['estado' => 'rechazado']);
+        $this->postJson('/api/login', ['usuario' => 'mrojas', 'password' => 'Clave2026*'])->assertStatus(403)->assertJsonPath('message', 'Su solicitud de acceso fue rechazada. Comuníquese con la propietaria.');
+        $this->assertEquals(0, TokenAcceso::count());
+    }
+
+    public function test_la_cuenta_aprobada_inicia_sesion_con_el_rol_pedido(): void
+    {
+        $this->postJson('/api/registro', $this->datosRegistro(['rol' => 'Cocina']))->assertCreated();
+
+        $this->actingAs(Usuario::where('usuario', 'admin')->first())->post('/usuarios/' . Usuario::where('usuario', 'mrojas')->value('id') . '/aprobar');
+
+        $this->postJson('/api/login', ['usuario' => 'mrojas', 'password' => 'Clave2026*'])->assertOk()->assertJsonPath('usuario.roles', ['Cocina']);
+    }
+
+    public function test_registro_valida_los_datos(): void
+    {
+        $this->postJson('/api/registro', $this->datosRegistro(['usuario' => 'caja1']))->assertStatus(422)->assertJsonValidationErrors('usuario');
+        $this->postJson('/api/registro', $this->datosRegistro(['password_confirmation' => 'distinta']))->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->postJson('/api/registro', $this->datosRegistro(['password' => '1234567', 'password_confirmation' => '1234567']))->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->postJson('/api/registro', $this->datosRegistro(['rol' => 'Propietaria']))->assertStatus(422)->assertJsonValidationErrors('rol');
+        $this->postJson('/api/registro', $this->datosRegistro(['rol' => null]))->assertStatus(422)->assertJsonValidationErrors('rol');
+        $this->assertEquals(3, Usuario::count());
+    }
+
     // ---------- Menú ----------
 
     public function test_el_menu_trae_platos_extras_barrios_y_billetes(): void
@@ -240,7 +291,8 @@ class ApiTest extends TestCase
         $this->assertEquals('faltante', $r->json('resultado'));
         $this->assertEquals(67, $r->json('total_qr'));
         $this->assertEquals(9, $r->json('delivery_qr'));
-        $this->assertEquals(134, $r->json('total_ventas'));
+        $this->assertEquals(58, $r->json('total_efectivo'));       // efectivo SIN delivery (67 - 9)
+        $this->assertEquals(125, $r->json('total_recaudado'));     // efectivo sin delivery (58) + QR con delivery (67)
 
         $this->postJson('/api/caja/cerrar')->assertOk()->assertJsonPath('cerrada', true);
         $this->assertNull(ArqueoCaja::abierta());

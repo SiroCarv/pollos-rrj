@@ -30,7 +30,6 @@ class Pedido extends Model
         'en_preparacion' => 'En preparación',
         'listo'          => 'Listo',
         'entregado'      => 'Entregado',
-        'anulado'        => 'Anulado',
     ];
 
     public const CANALES = ['presencial' => 'Presencial', 'telefono' => 'Telefónico', 'whatsapp' => 'WhatsApp'];
@@ -43,7 +42,8 @@ class Pedido extends Model
 
     public function zona(): BelongsTo
     {
-        return $this->belongsTo(ZonaDelivery::class, 'zona_delivery_id');
+        // withTrashed: un pedido anterior conserva su barrio aunque la zona se haya eliminado.
+        return $this->belongsTo(ZonaDelivery::class, 'zona_delivery_id')->withTrashed();
     }
 
     public function usuario(): BelongsTo
