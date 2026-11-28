@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Roles y usuarios de demostración. Contraseña de los tres: Rrj2026*
  * Cámbialas o elimina estos usuarios antes de usar el sistema con datos reales.
+ * La cuenta de la propietaria se crea con el correo de PROPIETARIA_CORREO (.env), para recuperar su contraseña.
  */
 class LoginSeeder extends Seeder
 {
@@ -39,6 +40,11 @@ class LoginSeeder extends Seeder
                 ]
             );
             $usuario->roles()->sync(collect($rolesUsuario)->map(fn ($r) => $roles[$r]->id)->all());
+
+            // No pisa un correo que la propietaria ya haya guardado desde el panel.
+            if ($login === 'admin' && ! $usuario->email && config('pollos.correo_propietaria')) {
+                $usuario->update(['email' => config('pollos.correo_propietaria')]);
+            }
         }
     }
 }

@@ -6,12 +6,12 @@ use App\Models\ArqueoCaja;
 use Illuminate\Support\Carbon;
 
 /**
- * Fecha de trabajo: el negocio atiende de noche y puede pasar de la medianoche, por eso cada pedido
- * y cada arqueo se asigna a la fecha en que empezó la jornada (no a la que marca el reloj).
+ * Fecha de trabajo: el negocio atiende de noche y puede pasar de la medianoche, por eso cada pedido, arqueo y compra
+ * se asigna a la fecha en que empezó la jornada (no a la que marca el reloj). Con una caja abierta es la de esa caja.
  */
 class Jornada
 {
-    /** Hora antes de la cual una venta sin jornada abierta pertenece a la jornada del día anterior. */
+    /** Hora antes de la cual, sin una caja abierta, todavía es la jornada del día anterior. */
     public const HORA_CORTE = 6;
 
     public static function fechaTrabajo(?Carbon $ahora = null): Carbon

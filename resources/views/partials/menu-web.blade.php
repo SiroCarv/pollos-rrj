@@ -1,20 +1,14 @@
 @php
-    $enlaces = [
-        ['Zonas de delivery', 'zonas.*', 'zonas.index'],
-        ['Usuarios y roles', 'usuarios.*', 'usuarios.index'],
-    ];
-    // Solo la propietaria usa el panel web; con otro rol el menú se muestra deshabilitado.
-    $esPropietaria = auth()->user()->roles()->where('nombre', 'Propietaria')->exists();
+    $rolesMenu = auth()->user()->roles()->pluck('nombre');
 @endphp
+{{-- Los módulos que el rol no incluye se muestran deshabilitados (W11). --}}
 <nav class="web__menu" aria-label="Menú del panel">
-    @if ($esPropietaria)
-        <a class="web__enlace" href="{{ route('panel') }}">&lsaquo; Inicio</a>
-    @endif
-    @foreach ($enlaces as [$texto, $patron, $ruta])
-        @if (! $esPropietaria)
-            <span class="web__enlace web__enlace--bloq" aria-disabled="true">{{ $texto }}</span>
+    <a class="web__enlace" href="{{ route('panel') }}"><img src="{{ dibujo('pollo') }}" alt="">Inicio</a>
+    @foreach (\App\Http\Controllers\PanelController::MODULOS as $m)
+        @if ($rolesMenu->intersect($m['roles'])->isEmpty())
+            <span class="web__enlace web__enlace--bloq" aria-disabled="true"><img src="{{ dibujo($m['dibujo']) }}" alt="">{{ $m['titulo'] }}</span>
         @else
-            <a class="web__enlace{{ request()->routeIs($patron) ? ' web__enlace--activo' : '' }}" href="{{ route($ruta) }}">{{ $texto }}</a>
+            <a class="web__enlace{{ request()->routeIs($m['patron']) ? ' web__enlace--activo' : '' }}" href="{{ route($m['ruta']) }}"><img src="{{ dibujo($m['dibujo']) }}" alt="">{{ $m['titulo'] }}</a>
         @endif
     @endforeach
 </nav>

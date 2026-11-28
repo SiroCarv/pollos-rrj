@@ -14,41 +14,65 @@
     };
     $pendientes = $usuarios->where('estado', 'pendiente')->count();
 @endphp
-<h1>Usuarios y roles</h1>
+@include('partials.cabecera', ['titulo' => 'Usuarios y roles', 'dibujo' => 'llave'])
+
+@if (session('clave_temporal'))
+    <div class="tarjeta clave-temporal" role="status">
+        <h2>Contraseña temporal de {{ session('clave_temporal')['usuario'] }}</h2>
+        <p class="clave-temporal__valor">{{ session('clave_temporal')['clave'] }}</p>
+        <p class="ayuda">Entrégasela ahora: no se vuelve a mostrar. Al ingresar con ella tendrá que elegir una nueva.</p>
+    </div>
+@endif
 
 @if ($pendientes > 0)
     <div class="aviso aviso--ok" role="status">Hay {{ $pendientes }} solicitud{{ $pendientes === 1 ? '' : 'es' }} de acceso pendiente{{ $pendientes === 1 ? '' : 's' }}: apruébela{{ $pendientes === 1 ? '' : 's' }} o recházela{{ $pendientes === 1 ? '' : 's' }} en la tabla.</div>
 @endif
 
-<table class="tabla">
-    <thead>
-        <tr><th>Usuario</th><th>Nombre</th><th>Roles</th><th>Estado</th><th>Acciones</th></tr>
-    </thead>
-    <tbody>
-        @foreach ($usuarios as $u)
-            <tr>
-                <td>{{ $u->usuario }}</td>
-                <td>{{ $u->nombre_completo }}</td>
-                <td>
-                    @if ($u->estado === 'activo')
-                        {{ $u->roles->sortBy('id')->pluck('nombre')->implode(', ') }}
-                    @else
-                        {{ $u->rolSolicitado?->nombre ?? '—' }} (solicitado)
-                    @endif
-                </td>
-                <td>{{ $estadoTexto($u) }}</td>
-                <td class="acciones">
-                    @if ($u->estado !== 'activo')
-                        <form method="POST" action="{{ route('usuarios.aprobar', $u) }}">@csrf<button class="boton boton--chico" type="submit">Aprobar</button></form>
-                    @endif
-                    @if ($u->estado === 'pendiente')
-                        <form method="POST" action="{{ route('usuarios.rechazar', $u) }}">@csrf<button class="boton boton--claro boton--chico" type="submit">Rechazar</button></form>
-                    @endif
-                </td>
-            </tr>
-        @endforeach
-    </tbody>
-</table>
+<div class="tabla-ancha">
+    <table class="tabla">
+        <thead>
+            <tr><th>Usuario</th><th>Nombre</th><th>Correo</th><th>Roles</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+            @foreach ($usuarios as $u)
+                <tr>
+                    <td>{{ $u->usuario }}</td>
+                    <td>{{ $u->nombre_completo }}</td>
+                    <td>
+                        @if ($u->tieneRol('Propietaria'))
+                            {{ $u->email ?? '—' }}
+                        @else
+                            <form class="correo-fila" method="POST" action="{{ route('usuarios.corregir-correo', $u) }}">
+                                @csrf
+                                <input class="campo" type="email" name="correo" maxlength="100" required value="{{ $u->email }}" placeholder="Sin correo" aria-label="Correo de {{ $u->usuario }}">
+                                <button class="boton boton--claro boton--chico" type="submit">Guardar</button>
+                            </form>
+                        @endif
+                    </td>
+                    <td>
+                        @if ($u->estado === 'activo')
+                            {{ $u->roles->sortBy('id')->pluck('nombre')->implode(', ') }}
+                        @else
+                            {{ $u->rolSolicitado?->nombre ?? '—' }} (solicitado)
+                        @endif
+                    </td>
+                    <td>{{ $estadoTexto($u) }}@if ($u->solicitudesPendientes->isNotEmpty()) <span class="etiqueta etiqueta--aviso">pidió recuperar clave</span>@endif</td>
+                    <td class="acciones">
+                        @if ($u->solicitudesPendientes->isNotEmpty())
+                            <form method="POST" action="{{ route('usuarios.restablecer', $u) }}">@csrf<button class="boton boton--chico" type="submit">Restablecer contraseña</button></form>
+                        @endif
+                        @if ($u->estado !== 'activo')
+                            <form method="POST" action="{{ route('usuarios.aprobar', $u) }}">@csrf<button class="boton boton--chico" type="submit">Aprobar</button></form>
+                        @endif
+                        @if ($u->estado === 'pendiente')
+                            <form method="POST" action="{{ route('usuarios.rechazar', $u) }}">@csrf<button class="boton boton--claro boton--chico" type="submit">Rechazar</button></form>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+</div>
 
 @foreach ($usuarios->where('estado', 'activo') as $u)
     <form class="tarjeta" method="POST" action="{{ route('usuarios.roles', $u) }}">
@@ -65,4 +89,19 @@
         <button class="boton" type="submit">Guardar roles</button>
     </form>
 @endforeach
+
+<form class="tarjeta tarjeta--angosta" method="POST" action="{{ route('usuarios.correo') }}">
+    @csrf
+    <h2>Mi correo para recuperar la contraseña</h2>
+    @unless (auth()->user()->email)
+        <p class="aviso aviso--info">Todavía no registraste un correo: sin él no podrás recuperar tu contraseña si la olvidas.</p>
+    @endunless
+    <label class="campo-etq">Correo
+        <input class="campo" type="email" name="email" maxlength="100" required value="{{ old('email', auth()->user()->email) }}">
+    </label>
+    <label class="campo-etq">Tu contraseña actual
+        <input class="campo" type="password" name="password_actual" required autocomplete="current-password">
+    </label>
+    <button class="boton" type="submit">Guardar correo</button>
+</form>
 @endsection

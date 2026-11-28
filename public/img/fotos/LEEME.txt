@@ -1,0 +1,17 @@
+Fotos propias para las pantallas web
+====================================
+
+Copie aquí una foto (jpg, jpeg, png o webp) con el nombre del dibujo que quiere reemplazar.
+La foto se usa sola, sin cambiar código. Si la borra, vuelve el dibujo.
+
+Nombres: pollo, papas, hamburguesa, gaseosa, caja, moto, olla, monedas, grafico, reloj, llave,
+sobre, candado, luna, botella, pedido, listo.
+
+Ejemplo: pollo.jpg
+
+En la app Android: borre app/src/main/res/drawable/ilu_pollo.xml y copie en esa carpeta
+ilu_pollo.png o ilu_pollo.jpg (el nombre debe empezar con "ilu_" y ser el mismo).
+
+Dibujos que solo usa la app (productos y botones del pedido; se cambian igual, en la carpeta drawable):
+pierna, ala, contra, pecho, salchipapa, arroz, salsa, presencial, telefono, mensaje, llevar, mesa,
+qr, mixto.

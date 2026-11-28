@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dibujo propio del proyecto. Para usar una foto, borre este archivo y copie una imagen con el mismo nombre. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:pathData="M20 14 L76 14 C83 14 88 19 88 26 L88 56 C88 63 83 68 76 68 L46 68 L24 84 L28 68 L20 68 C13 68 8 63 8 56 L8 26 C8 19 13 14 20 14 Z"
+        android:fillColor="#ffc21a"
+        android:strokeColor="#1d1611"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M25 41 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z"
+        android:fillColor="#1d1611" />
+    <path
+        android:pathData="M43 41 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z"
+        android:fillColor="#1d1611" />
+    <path
+        android:pathData="M61 41 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z"
+        android:fillColor="#1d1611" />
+</vector>

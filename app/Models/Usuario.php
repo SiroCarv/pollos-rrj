@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -21,11 +22,11 @@ class Usuario extends Authenticatable
     public const ACTIVO = 'activo';
     public const RECHAZADO = 'rechazado';
 
-    protected $fillable = ['nombre_completo', 'usuario', 'password', 'activo', 'estado', 'rol_solicitado_id'];
+    protected $fillable = ['nombre_completo', 'usuario', 'password', 'activo', 'estado', 'rol_solicitado_id', 'email', 'debe_cambiar_password'];
 
     protected $hidden = ['password'];
 
-    protected $casts = ['activo' => 'boolean'];
+    protected $casts = ['activo' => 'boolean', 'debe_cambiar_password' => 'boolean'];
 
     public function roles(): BelongsToMany
     {
@@ -36,6 +37,12 @@ class Usuario extends Authenticatable
     public function rolSolicitado(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'rol_solicitado_id');
+    }
+
+    /** Avisos de "olvidé mi contraseña" que la propietaria todavía no atendió. */
+    public function solicitudesPendientes(): HasMany
+    {
+        return $this->hasMany(SolicitudRecuperacion::class, 'usuario_id')->where('atendida', false);
     }
 
     public function estaPendiente(): bool

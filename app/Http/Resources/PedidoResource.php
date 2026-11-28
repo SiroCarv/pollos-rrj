@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\CalculadoraPedido;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -29,8 +30,16 @@ class PedidoResource extends JsonResource
             'total'             => (float) $this->total,
             'pagado'            => (bool) $this->pagado,
             'metodo_pago'       => $this->metodo_pago,
+            'monto_efectivo'    => $this->monto_efectivo !== null ? (float) $this->monto_efectivo : null,
+            'monto_qr'          => $this->monto_qr !== null ? (float) $this->monto_qr : null,
+            'caja'              => $this->arqueo_caja_id,
             'monto_recibido'    => $this->monto_recibido !== null ? (float) $this->monto_recibido : null,
             'cambio'            => $this->cambio !== null ? (float) $this->cambio : null,
+            // Billetes y monedas que entregó (solo en efectivo). denominacion en centavos: 5000 = Bs 50.
+            'billetes'          => $this->whenLoaded('billetes', fn () => $this->billetes->map(fn ($b) => [
+                'denominacion' => (int) round((float) $b->denominacion * 100),
+                'cantidad'     => (int) $b->cantidad,
+            ])->values()),
             'fecha_trabajo'     => $this->fecha_trabajo?->toDateString(),
             'hora_pedido'       => $this->fecha_hora_pedido?->toIso8601String(),
             'hora_cocina_inicio' => $this->fecha_hora_cocina_inicio?->toIso8601String(),
@@ -38,9 +47,10 @@ class PedidoResource extends JsonResource
                 ? max(0, (int) $this->fecha_hora_pedido?->diffInMinutes(now())) : null,
             'detalles'          => $this->whenLoaded('detalles', fn () => $this->detalles->map(fn ($d) => [
                 'producto_id'     => $d->producto_id,
-                'nombre'          => $d->producto->nombre_corto . ($d->pura_papa ? ' (pura papa)' : ''),
+                'nombre'          => CalculadoraPedido::nombreLinea($d->producto, (bool) $d->pura_papa, (bool) $d->puro_arroz),
                 'cantidad'        => (int) $d->cantidad,
                 'pura_papa'       => (bool) $d->pura_papa,
+                'puro_arroz'      => (bool) $d->puro_arroz,
                 'precio_unitario' => (float) $d->precio_unitario,
                 'subtotal'        => (float) $d->subtotal,
             ])->values()),

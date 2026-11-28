@@ -11,7 +11,7 @@ class Producto extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['categoria_id', 'nombre', 'descripcion', 'precio', 'disponible'];
+    protected $fillable = ['categoria_id', 'nombre', 'descripcion', 'precio', 'disponible', 'imagen'];
 
     protected $casts = ['precio' => 'decimal:2', 'disponible' => 'boolean'];
 

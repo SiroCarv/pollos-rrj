@@ -13,7 +13,7 @@ class DetallePedido extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['pura_papa' => 'boolean'];
+    protected $casts = ['pura_papa' => 'boolean', 'puro_arroz' => 'boolean'];
 
     public function producto(): BelongsTo
     {

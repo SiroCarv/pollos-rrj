@@ -6,24 +6,35 @@ use App\Models\Producto;
 use App\Models\ZonaDelivery;
 
 /**
- * Cálculo del pedido (platos, pura papa, extras, tarifa de la moto y lluvia). El total siempre lo calcula
+ * Cálculo del pedido (platos, pura papa, puro arroz, extras, tarifa de la moto y lluvia). El total siempre lo calcula
  * el servidor (RNF-01): la app Kotlin solo envía qué se pidió, nunca los precios.
  *
  * Entrada (ya validada):
- *   platos: [{producto_id, cantidad, pura_papa?}]   extras: [{producto_id, cantidad}]
+ *   platos: [{producto_id, cantidad, pura_papa?, puro_arroz?}]   extras: [{producto_id, cantidad}]
  *   tipo_entrega: llevar|mesa|delivery   zona_id?   lluvia?
  */
 class CalculadoraPedido
 {
     public const PURA_PAPA = 'Pura papa (recargo)';
+    public const PURO_ARROZ = 'Puro arroz (recargo)';
+
+    /** Los dos recargos se guardan como productos, pero no se venden sueltos. */
+    public const RECARGOS = [self::PURA_PAPA, self::PURO_ARROZ];
+
+    /** Precio de un recargo (Bs 1 si todavía no está cargado). */
+    public static function recargo(string $nombre): float
+    {
+        return (float) (Producto::where('nombre', $nombre)->value('precio') ?? 1);
+    }
 
     public function calcular(array $entrada): array
     {
-        $platos = $this->agrupar($entrada['platos'] ?? [], 'pura_papa');
+        $platos = $this->agrupar($entrada['platos'] ?? []);
         $extras = $this->agrupar($entrada['extras'] ?? []);
 
         $productos = Producto::with('categoria')->whereIn('id', array_merge(array_keys($platos), array_keys($extras)))->get()->keyBy('id');
-        $recargoPapa = (float) (Producto::where('nombre', self::PURA_PAPA)->value('precio') ?? 1);
+        $recargoPapa = self::recargo(self::PURA_PAPA);
+        $recargoArroz = self::recargo(self::PURO_ARROZ);
 
         $lineas = [];
         $platosSubtotal = 0.0;
@@ -33,17 +44,22 @@ class CalculadoraPedido
                 continue;
             }
             $cantidad = $item['cantidad'];
-            // La pura papa solo existe en el pollo económico; no puede superar las unidades pedidas.
-            $conPapa = $p->categoria->nombre === 'Pollo' ? min($item['pura_papa'], $cantidad) : 0;
-            $sinPapa = $cantidad - $conPapa;
+            // Pura papa y puro arroz solo existen en el pollo económico; entre las dos no pueden superar las unidades pedidas.
+            $esPollo = $p->categoria->nombre === 'Pollo';
+            $conPapa = $esPollo ? max(0, min($item['pura_papa'], $cantidad)) : 0;
+            $conArroz = $esPollo ? max(0, min($item['puro_arroz'], $cantidad - $conPapa)) : 0;
+            $normales = $cantidad - $conPapa - $conArroz;
 
-            if ($sinPapa > 0) {
-                $lineas[] = $this->linea($p, $sinPapa, (float) $p->precio, false);
+            if ($normales > 0) {
+                $lineas[] = $this->linea($p, $normales, (float) $p->precio);
             }
             if ($conPapa > 0) {
-                $lineas[] = $this->linea($p, $conPapa, (float) $p->precio + $recargoPapa, true);
+                $lineas[] = $this->linea($p, $conPapa, (float) $p->precio + $recargoPapa, puraPapa: true);
             }
-            $platosSubtotal += $cantidad * (float) $p->precio + $conPapa * $recargoPapa;
+            if ($conArroz > 0) {
+                $lineas[] = $this->linea($p, $conArroz, (float) $p->precio + $recargoArroz, puroArroz: true);
+            }
+            $platosSubtotal += $cantidad * (float) $p->precio + $conPapa * $recargoPapa + $conArroz * $recargoArroz;
         }
 
         $extrasSubtotal = 0.0;
@@ -52,7 +68,7 @@ class CalculadoraPedido
             if (! $p || $item['cantidad'] < 1) {
                 continue;
             }
-            $lineas[] = $this->linea($p, $item['cantidad'], (float) $p->precio, false);
+            $lineas[] = $this->linea($p, $item['cantidad'], (float) $p->precio);
             $extrasSubtotal += $item['cantidad'] * (float) $p->precio;
         }
 
@@ -82,27 +98,35 @@ class CalculadoraPedido
         ];
     }
 
-    /** Une repetidos del mismo producto: [{producto_id, cantidad, pura_papa}] -> [id => [cantidad, pura_papa]]. */
-    private function agrupar(array $items, ?string $extra = null): array
+    /** Nombre de una línea tal como la ven la cajera y cocina: "Contra (puro arroz)". */
+    public static function nombreLinea(Producto $p, bool $puraPapa, bool $puroArroz): string
+    {
+        return $p->nombre_corto . ($puraPapa ? ' (pura papa)' : '') . ($puroArroz ? ' (puro arroz)' : '');
+    }
+
+    /** Une repetidos del mismo producto: [{producto_id, cantidad, ...}] -> [id => [cantidad, pura_papa, puro_arroz]]. */
+    private function agrupar(array $items): array
     {
         $out = [];
         foreach ($items as $i) {
             $id = (int) ($i['producto_id'] ?? 0);
-            $out[$id] ??= ['cantidad' => 0, 'pura_papa' => 0];
-            $out[$id]['cantidad'] += (int) ($i['cantidad'] ?? 0);
-            $out[$id]['pura_papa'] += $extra ? (int) ($i[$extra] ?? 0) : 0;
+            $out[$id] ??= ['cantidad' => 0, 'pura_papa' => 0, 'puro_arroz' => 0];
+            foreach (['cantidad', 'pura_papa', 'puro_arroz'] as $campo) {
+                $out[$id][$campo] += (int) ($i[$campo] ?? 0);
+            }
         }
 
         return $out;
     }
 
-    private function linea(Producto $p, int $cantidad, float $unitario, bool $puraPapa): array
+    private function linea(Producto $p, int $cantidad, float $unitario, bool $puraPapa = false, bool $puroArroz = false): array
     {
         return [
             'producto_id'     => $p->id,
-            'nombre'          => $p->nombre_corto . ($puraPapa ? ' (pura papa)' : ''),
+            'nombre'          => self::nombreLinea($p, $puraPapa, $puroArroz),
             'cantidad'        => $cantidad,
             'pura_papa'       => $puraPapa,
+            'puro_arroz'      => $puroArroz,
             'precio_unitario' => $unitario,
             'subtotal'        => $cantidad * $unitario,
         ];

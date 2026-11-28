@@ -1,22 +1,37 @@
 @extends('layouts.app')
 @section('titulo', 'Panel principal')
 @section('web')
-    <h1>Hola, {{ explode(' ', trim($usuario->nombre_completo))[0] }}</h1>
-    <p class="panel__sub">Fecha de trabajo: {{ \App\Services\Jornada::fechaTrabajo()->format('d/m/Y') }} · Estos son los módulos disponibles para tu rol.</p>
+    <div class="saludo">
+        <div>
+            <h1>Hola, {{ explode(' ', trim($usuario->nombre_completo))[0] }}</h1>
+            <p>Fecha de trabajo: {{ \App\Services\Jornada::fechaTrabajo()->format('d/m/Y') }} · Estos son los módulos disponibles para tu rol.</p>
+        </div>
+        <div class="saludo__dibujos" aria-hidden="true">
+            <img src="{{ dibujo('papas') }}" alt="">
+            <img src="{{ dibujo('pollo') }}" alt="">
+            <img src="{{ dibujo('gaseosa') }}" alt="">
+        </div>
+    </div>
 
     @if ($soloApp)
-        <div class="tarjeta">
+        <div class="tarjeta vacio">
+            <img src="{{ dibujo('olla') }}" alt="">
             <h2>Tu trabajo está en la app móvil</h2>
-            <p>El panel web es solo para la propietaria. Con tu usuario ingresa a la app <strong>Pollos RR&amp;J</strong> en el celular para {{ $roles->contains('Cocina') && ! $roles->contains('Cajera') ? 'ver la cola de cocina' : 'registrar y cobrar pedidos' }}.</p>
+            <p>El panel web es para la caja y la administración. Con tu usuario ingresa a la app <strong>Pollos RR&amp;J</strong> en el celular para {{ $roles->contains('Cocina') ? 'ver la cola de cocina' : 'trabajar' }}.</p>
         </div>
+    @elseif (! $roles->contains('Propietaria'))
+        <p class="ayuda">Los pedidos, el cobro y el cierre de caja se hacen desde la app en el celular.</p>
     @endif
 
     <div class="modulos">
         @foreach ($modulos as $m)
-            <a class="modulo modulo--enlace" href="{{ route($m['ruta']) }}">
-                <h2>{{ $m['titulo'] }}</h2>
-                <p>{{ $m['detalle'] }}</p>
-                <span class="etiqueta etiqueta--ok">Disponible</span>
+            <a class="modulo" href="{{ route($m['ruta']) }}">
+                <span>
+                    <h2>{{ $m['titulo'] }}</h2>
+                    <p>{{ $m['detalle'] }}</p>
+                    <span class="modulo__abrir">Abrir &rsaquo;</span>
+                </span>
+                <img src="{{ dibujo($m['dibujo']) }}" alt="">
             </a>
         @endforeach
     </div>

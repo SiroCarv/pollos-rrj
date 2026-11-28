@@ -1,4 +1,4 @@
-/* Pollos RR&J · pantalla de login (diseño del prototipo MVP: papel crema, amarillo fritura, rojo chile) */
+/* Pollos RR&J · pantallas de acceso (papel crema, amarillo fritura, rojo chile) */
 :root {
     --ink: #1d1611; --muted: #6f665c; --bg: #eeede8;
     --fry: #ffc21a; --fry-ink: #2b1d00; --chili: #c3281c; --ok: #1c7a43;
@@ -20,21 +20,29 @@ h1 { margin: 0; line-height: 1.2; }
 .btn.primary:hover { filter: brightness(.96); }
 .btn.block { width: 100%; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
+a.btn { text-decoration: none; }
+.btn.claro { background: #efe9db; color: #241b14; }
 
 .login {
-    min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #1d1611;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 20px; background: #1d1611;
     background-image: radial-gradient(circle at 20% 10%, rgba(255,194,26,.18), transparent 45%), radial-gradient(circle at 85% 90%, rgba(195,40,28,.25), transparent 40%);
 }
-.login-card { width: 100%; max-width: 400px; background: var(--paper); color: var(--paper-ink); border-radius: 18px; padding: 28px 24px 24px; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
-.login-head { display: flex; align-items: center; gap: 14px; }
-.login-logo { flex: none; width: 64px; height: 64px; }
-.login-card h1 { font-size: 1.5rem; font-weight: 850; letter-spacing: -.02em; }
+.login-card { position: relative; width: 100%; max-width: 400px; background: var(--paper); color: var(--paper-ink); border-radius: 18px 18px 0 0; padding: 26px 24px 20px; margin-bottom: 12px; }
+.login-card::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: var(--paper);
+    -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 20px 100%;
+}
+.login-head { display: flex; align-items: center; gap: 12px; }
+.login-logo { flex: none; width: 58px; height: 58px; }
+.login-card h1 { font-size: 1.45rem; font-weight: 850; letter-spacing: -.02em; }
 .login-card h1 span { background: var(--fry); color: var(--fry-ink); padding: 0 .25em; border-radius: 8px; margin-left: .1em; }
-.login-card .lema { margin: .8rem 0 1.4rem; color: #6a5f53; }
+.login-card .lema { margin: .8rem 0 1.2rem; color: #6a5f53; }
+.dibujo-tarjeta { display: block; width: 96px; height: 96px; margin: 0 auto 10px; }
 
 .field { display: block; margin-bottom: 14px; }
 .field > span { display: block; font-size: .88rem; font-weight: 650; margin-bottom: 5px; }
-.field input { width: 100%; min-height: 50px; border: 2px solid #d8d2c5; border-radius: 12px; background: #fff; color: #241b14; padding: 0 14px; }
+.field input, .login-card select { width: 100%; min-height: 50px; border: 2px solid #d8d2c5; border-radius: 12px; background: #fff; color: #241b14; padding: 0 14px; }
 .field input:focus { border-color: var(--paper-ink); outline: none; box-shadow: 0 0 0 3px rgba(255,194,26,.55); }
 .clave { position: relative; display: block; }
 .clave input { padding-right: 92px; }
@@ -42,19 +50,16 @@ h1 { margin: 0; line-height: 1.2; }
 .clave__ver:hover { background: #e6dec9; }
 
 .err { color: #b3261e; font-weight: 650; min-height: 1.4em; margin: 0 0 10px; }
+.err-campo { color: #b3261e; font-weight: 650; font-size: .88rem; margin: 4px 0 0; }
 .banner { border-radius: 12px; padding: 10px 14px; font-weight: 650; margin-bottom: 14px; border: 1px solid transparent; }
 .banner.ok { background: rgba(28,122,67,.12); color: var(--ok); border-color: var(--ok); }
 .banner.fry { background: rgba(255,194,26,.2); color: #3a2a00; border-color: var(--fry); }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-
-/* Crear usuario (W01 / W12 / M28) */
-.alterno { margin-top: 18px; padding-top: 14px; border-top: 1px solid #d8d2c5; }
+/* Crear usuario y recuperar contraseña */
+.alterno { margin-top: 18px; padding-top: 14px; border-top: 2px dashed #d8d2c5; }
 .alterno p { margin: 0 0 8px; color: #6a5f53; }
-a.btn { text-decoration: none; }
-.btn.claro { background: #efe9db; color: #241b14; }
-.login-card select { width: 100%; min-height: 50px; border: 2px solid #d8d2c5; border-radius: 12px; background: #fff; color: #241b14; padding: 0 14px; }
 .login-card .nota { color: #6a5f53; font-size: .92rem; margin: 0 0 14px; }
 .login-card .enlace { display: block; text-align: center; margin-top: 14px; color: #0b57d0; }
-.login-card .enviado h2 { margin: 0 0 6px; font-size: 1.25rem; }
-.err-campo { color: #b3261e; font-weight: 650; font-size: .88rem; margin: 4px 0 0; }
+.login-card .enlace--boton { width: 100%; border: 0; background: none; padding: 0; text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

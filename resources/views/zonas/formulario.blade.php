@@ -2,7 +2,7 @@
 @php($existe = $zona->exists)
 @section('titulo', $existe ? 'Editar zona de delivery' : 'Nueva zona de delivery')
 @section('web')
-<h1>{{ $existe ? 'Editar zona de delivery' : 'Nueva zona de delivery' }}</h1>
+@include('partials.cabecera', ['titulo' => $existe ? 'Editar zona de delivery' : 'Nueva zona de delivery', 'dibujo' => 'moto'])
 <a class="enlace-volver" href="{{ route('zonas.index') }}">&lsaquo; Volver a zonas de delivery</a>
 
 <form class="tarjeta tarjeta--angosta" method="POST" action="{{ $existe ? route('zonas.actualizar', $zona) : route('zonas.guardar') }}" novalidate>

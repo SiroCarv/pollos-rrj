@@ -14,7 +14,8 @@
         @csrf
 
         <div class="login-head">
-            <h1>Pollería Pollos <span>RR&amp;J</span></h1>
+            <img class="login-logo" src="{{ asset('img/logo.svg') }}" alt="">
+            <h1>Pollos <span>RR&amp;J</span></h1>
         </div>
         <p class="lema">Panel administrativo</p>
 
@@ -37,6 +38,7 @@
 
         <p class="err" role="alert">{{ $errors->first() }}</p>
         <button class="btn primary block" id="enviar" type="submit">Ingresar</button>
+        <a class="enlace" href="{{ route('recuperar') }}">¿Olvidé mi contraseña?</a>
 
         <div class="alterno">
             <p>¿No tienes usuario?</p>

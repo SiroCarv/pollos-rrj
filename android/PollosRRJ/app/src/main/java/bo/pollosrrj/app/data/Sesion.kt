@@ -34,6 +34,12 @@ class Sesion(context: Context) {
         _usuario.value = usuario
     }
 
+    /** Cambia los datos del usuario sin tocar el token. */
+    fun actualizar(usuario: UsuarioDto) {
+        prefs.edit().putString(K_USUARIO, gson.toJson(usuario)).apply()
+        _usuario.value = usuario
+    }
+
     fun cerrar() {
         prefs.edit().remove(K_TOKEN).remove(K_USUARIO).apply()
         _usuario.value = null

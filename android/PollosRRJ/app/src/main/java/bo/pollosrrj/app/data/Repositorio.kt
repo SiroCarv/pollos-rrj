@@ -45,6 +45,8 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
         val mensaje = primero ?: parseado?.message?.takeIf { it.isNotBlank() } ?: "Error ${e.code()} del servidor."
         // 401 con sesión iniciada = token vencido o cerrado: la app vuelve al login.
         if (e.code() == 401 && sesion.usuario != null) sesion.cerrar()
+        // La propietaria restableció la contraseña: la app pasa a pedir la nueva.
+        if (parseado?.codigo == "cambiar_clave") sesion.usuario?.let { sesion.actualizar(it.copy(debeCambiarClave = true)) }
         return Resultado.Error(mensaje, e.code())
     }
 
@@ -64,6 +66,18 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
     suspend fun registrar(servidor: String, datos: RegistroRequest): Resultado<MensajeDto> {
         sesion.baseUrl = servidor
         return llamar { it.registro(datos) }
+    }
+
+    // ---------- Recuperar contraseña (SCRUM-39) ----------
+    suspend fun recuperar(servidor: String, usuario: String): Resultado<RecuperarDto> {
+        sesion.baseUrl = servidor
+        return llamar { it.recuperar(RecuperarRequest(usuario.trim())) }
+    }
+
+    suspend fun cambiarClave(actual: String, nueva: String, repetir: String): Resultado<UsuarioDto> {
+        val r = llamar { it.cambiarClave(CambiarClaveRequest(actual, nueva, repetir)) }
+        if (r is Resultado.Ok) sesion.actualizar(r.dato)
+        return r
     }
 
     suspend fun cerrarSesion() {
@@ -86,7 +100,8 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
 
     // ---------- Caja ----------
     suspend fun caja() = llamar { it.caja() }
-    suspend fun abrirCaja(cajaInicial: Double) = llamar { it.abrirCaja(AbrirCajaRequest(cajaInicial)) }
-    suspend fun contar(conteo: Map<String, Int>) = llamar { it.contar(ConteoRequest(conteo)) }
-    suspend fun cerrarCaja() = llamar { it.cerrarCaja() }
+    suspend fun abrirCaja(conteo: Map<String, Int>) = llamar { it.abrirCaja(AbrirCajaRequest(conteo)) }
+    suspend fun contar(cierre: CierreRequest) = llamar { it.contar(cierre) }
+    suspend fun cerrarCaja(cierre: CierreRequest) = llamar { it.cerrarCaja(cierre) }
+    suspend fun arqueo(id: Int) = llamar { it.arqueo(id).string() }
 }

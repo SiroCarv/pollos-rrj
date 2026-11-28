@@ -11,6 +11,7 @@
 <body>
 <main class="login">
     <section class="login-card enviado">
+        <img class="dibujo-tarjeta" src="{{ dibujo('listo') }}" alt="">
         <div class="login-head">
             <h1>Solicitud <span>enviada</span></h1>
         </div>

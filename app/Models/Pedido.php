@@ -34,10 +34,23 @@ class Pedido extends Model
 
     public const CANALES = ['presencial' => 'Presencial', 'telefono' => 'Telefónico', 'whatsapp' => 'WhatsApp'];
     public const ENTREGAS = ['llevar' => 'Llevar', 'mesa' => 'Mesa', 'delivery' => 'Delivery'];
+    public const METODOS = ['efectivo' => 'Efectivo', 'qr' => 'QR', 'mixto' => 'Mixto'];
 
     public function detalles(): HasMany
     {
         return $this->hasMany(DetallePedido::class, 'pedido_id');
+    }
+
+    /** Billetes y monedas que entregó el cliente al pagar en efectivo, de mayor a menor. */
+    public function billetes(): HasMany
+    {
+        return $this->hasMany(BilleteRecibido::class, 'pedido_id')->orderByDesc('denominacion');
+    }
+
+    /** La caja en la que se cobró. */
+    public function arqueo(): BelongsTo
+    {
+        return $this->belongsTo(ArqueoCaja::class, 'arqueo_caja_id');
     }
 
     public function zona(): BelongsTo

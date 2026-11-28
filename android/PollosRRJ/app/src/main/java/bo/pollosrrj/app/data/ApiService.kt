@@ -1,5 +1,6 @@
 package bo.pollosrrj.app.data
 
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -11,6 +12,8 @@ interface ApiService {
     @POST("login") suspend fun login(@Body body: LoginRequest): LoginResponse
     @POST("registro") suspend fun registro(@Body body: RegistroRequest): MensajeDto
     @POST("logout") suspend fun logout(): MensajeDto
+    @POST("recuperar") suspend fun recuperar(@Body body: RecuperarRequest): RecuperarDto
+    @POST("cambiar-clave") suspend fun cambiarClave(@Body body: CambiarClaveRequest): UsuarioDto
 
     @GET("menu") suspend fun menu(): MenuDto
 
@@ -26,6 +29,8 @@ interface ApiService {
 
     @GET("caja") suspend fun caja(): CajaEstadoDto
     @POST("caja/abrir") suspend fun abrirCaja(@Body body: AbrirCajaRequest): CajaEstadoDto
-    @POST("caja/conteo") suspend fun contar(@Body body: ConteoRequest): CajaResultadoDto
-    @POST("caja/cerrar") suspend fun cerrarCaja(): CajaResultadoDto
+    @POST("caja/conteo") suspend fun contar(@Body body: CierreRequest): CajaResultadoDto
+    @POST("caja/cerrar") suspend fun cerrarCaja(@Body body: CierreRequest): CajaResultadoDto
+    /** Hoja del arqueo (HTML) para imprimir. */
+    @GET("caja/{id}/arqueo") suspend fun arqueo(@Path("id") id: Int): ResponseBody
 }
