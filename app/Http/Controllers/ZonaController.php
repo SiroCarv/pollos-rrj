@@ -14,9 +14,26 @@ use Illuminate\View\View;
  */
 class ZonaController extends Controller
 {
-    public function index(): View
+    /**
+     * Lista en el orden en que se registraron las zonas, con búsqueda por parte del nombre.
+     * El botón de la página la ordena por barrio de la A a la Z o de la Z a la A (SCRUM-50): ?orden=az o ?orden=za.
+     * Las filas que no coinciden van ocultas: así el filtro de la página puede volver a mostrarlas al borrar la búsqueda.
+     */
+    public function index(Request $request): View
     {
-        return view('zonas.index', ['zonas' => ZonaDelivery::orderBy('id')->get()]);
+        $buscar = trim((string) $request->query('buscar', ''));
+        $termino = ZonaDelivery::normalizar($buscar);
+        $orden = in_array($request->query('orden'), ['az', 'za'], true) ? $request->query('orden') : null;
+
+        $zonas = ZonaDelivery::orderBy('id')->get();
+        if ($orden !== null) {
+            $zonas = ZonaDelivery::porNombre($zonas);
+            $zonas = $orden === 'za' ? $zonas->reverse()->values() : $zonas;
+        }
+        $coinciden = $zonas->filter(fn (ZonaDelivery $z) => $termino === '' || str_contains(ZonaDelivery::normalizar($z->nombre), $termino))
+            ->pluck('id')->all();
+
+        return view('zonas.index', compact('zonas', 'buscar', 'orden', 'coinciden'));
     }
 
     public function crear(): View

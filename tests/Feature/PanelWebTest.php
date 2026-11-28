@@ -13,8 +13,8 @@ use Tests\Concerns\ConPedidos;
 use Tests\TestCase;
 
 /**
- * Panel web de la propietaria (Blade + sesión) con lo que piden los Sprints 1 a 3:
- * usuarios y roles (SCRUM-37), aprobación de cuentas (SCRUM-38) y zonas de delivery (SCRUM-40).
+ * Panel web (Blade + sesión): permisos por rol, usuarios y roles (SCRUM-37), aprobación de cuentas (SCRUM-38)
+ * y zonas de delivery (SCRUM-40).
  * Ejecutar con:  php artisan test --filter=PanelWebTest
  */
 class PanelWebTest extends TestCase
@@ -27,6 +27,7 @@ class PanelWebTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+        $this->abrirCaja();
     }
 
     private function comoWeb(string $usuario): static
@@ -55,7 +56,7 @@ class PanelWebTest extends TestCase
     {
         $this->comoWeb('caja1')->get('/zonas')->assertForbidden()
             ->assertSee('No tiene permiso para esta sección')
-            ->assertSee('zonas de delivery')->assertDontSee('reportes')->assertDontSee('compras');
+            ->assertSee('zonas de delivery')->assertSee('Sí puede abrir la caja');
     }
 
     public function test_el_invitado_no_entra_a_ninguna_pantalla(): void
@@ -65,28 +66,27 @@ class PanelWebTest extends TestCase
         }
     }
 
-    public function test_lo_de_los_sprints_4_y_5_ya_no_existe(): void
+    public function test_lo_del_sprint_5_todavia_no_existe(): void
     {
         $this->comoWeb('admin');
-        // Compras de bebidas, reportes, resumen/historial y menú: fuera del alcance (solo Sprints 1 a 3).
-        foreach (['/compras', '/reportes/platos', '/reportes/horas', '/resumen', '/historial', '/menu'] as $ruta) {
+        // Resumen del día, historiales, reporte semanal y gestión del menú son del Sprint 5.
+        foreach (['/resumen', '/historial', '/menu', '/cajas', '/reportes/semanal'] as $ruta) {
             $this->get($ruta)->assertNotFound();
         }
-        // Las pantallas de la app tampoco están en la web.
-        foreach (['/pedidos', '/pedidos/nuevo/platos', '/cocina', '/caja'] as $ruta) {
+        // Los pedidos y la cocina se trabajan en la app, no en la web.
+        foreach (['/pedidos', '/pedidos/nuevo/platos', '/cocina'] as $ruta) {
             $this->get($ruta)->assertNotFound();
         }
-        $this->assertFalse(Schema::hasTable('compra_proveedor'));
-        $this->assertFalse(Schema::hasTable('proveedor'));
         $this->assertFalse(Schema::hasColumn('pedido', 'tiempo_espera_min'));
+        $this->assertFalse(Schema::hasTable('rol_modulo'));
     }
 
-    public function test_el_panel_solo_ofrece_zonas_y_usuarios(): void
+    public function test_el_panel_solo_ofrece_lo_que_ya_existe(): void
     {
         $this->comoWeb('admin')->get('/panel')->assertOk()
-            ->assertSee('Zonas de delivery')->assertSee('Usuarios y roles')
-            ->assertDontSee('Próximamente')->assertDontSee('Compras de bebidas')->assertDontSee('Platos más vendidos')
-            ->assertDontSee('Menú y tarifas')->assertDontSee('Resumen del día');
+            ->assertSee('Caja')->assertSee('Zonas de delivery')->assertSee('Usuarios y roles')
+            ->assertDontSee('Próximamente')->assertDontSee('Historial')
+            ->assertDontSee('Menú y tarifas')->assertDontSee('Resumen del día')->assertDontSee('Reporte semanal');
     }
 
     // ---------- Usuarios y roles (SCRUM-37) ----------
@@ -118,7 +118,7 @@ class PanelWebTest extends TestCase
     private function solicitud(string $usuario = 'mrojas', string $rol = 'Cocina'): Usuario
     {
         $this->postJson('/api/registro', [
-            'nombre_completo' => 'María Rojas', 'usuario' => $usuario, 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => $rol,
+            'nombre_completo' => 'María Rojas', 'usuario' => $usuario, 'email' => $usuario . '@example.com', 'password' => 'Clave2026*', 'password_confirmation' => 'Clave2026*', 'rol' => $rol,
         ])->assertCreated();
 
         return Usuario::where('usuario', $usuario)->firstOrFail();
@@ -177,6 +177,48 @@ class PanelWebTest extends TestCase
         $this->comoWeb('admin')->get('/zonas')->assertOk()
             ->assertSee('Villa Sol 1')->assertSee('Viana')->assertSee('Bs 8')->assertSee('Jorori')->assertSee('Bs 10')
             ->assertSee('Nueva zona')->assertSee('Editar')->assertSee('Eliminar');
+    }
+
+    // ---------- SCRUM-50: botón de orden A–Z / Z–A y búsqueda ----------
+
+    public function test_el_boton_ordena_las_zonas_de_la_a_a_la_z_y_de_la_z_a_la_a(): void
+    {
+        $this->comoWeb('admin')->post('/zonas', ['nombre' => 'alto Perú', 'tarifa_base' => 9, 'activo' => '1']);
+        $this->post('/zonas', ['nombre' => 'Villa Sol 10', 'tarifa_base' => 6, 'activo' => '1']);
+        $registro = ['Villa Sol 1', 'Villa Sol 2', 'Villa Arturo', 'Tundi', 'Viana', 'Jorori', 'alto Perú', 'Villa Sol 10'];
+        $az = ['alto Perú', 'Jorori', 'Tundi', 'Viana', 'Villa Arturo', 'Villa Sol 1', 'Villa Sol 2', 'Villa Sol 10'];
+        $filas = fn (array $nombres) => array_map(fn ($n) => 'data-barrio="' . $n . '"', $nombres);
+
+        // Sin tocar el botón, la tabla sale como se registraron las zonas.
+        $this->get('/zonas')->assertOk()->assertSeeInOrder($filas($registro), false)
+            ->assertSee('value="az">Ordenar A–Z', false)->assertSee('js/zonas.js', false);
+        $this->get('/zonas?orden=az')->assertSeeInOrder($filas($az), false)->assertSee('value="za">Ordenar Z–A', false);
+        $this->get('/zonas?orden=za')->assertSeeInOrder($filas(array_reverse($az)), false)->assertSee('value="az">Ordenar A–Z', false);
+        // Un valor desconocido no cambia el orden, y al buscar se conserva el elegido.
+        $this->get('/zonas?orden=xx')->assertSeeInOrder($filas($registro), false);
+        $this->get('/zonas?orden=za&buscar=villa')->assertSee('id="orden-zona" value="za"', false);
+
+        // La aplicación móvil sigue mostrando los barrios en orden alfabético.
+        $this->assertEquals($az, array_column($this->apiComo('caja1')->getJson('/api/menu')->json('zonas'), 'nombre'));
+    }
+
+    public function test_la_propietaria_busca_una_zona_por_parte_del_nombre(): void
+    {
+        $this->comoWeb('admin');
+        $oculta = fn (string $html, string $barrio) => (bool) preg_match('/data-barrio="' . preg_quote($barrio, '/') . '"\s+hidden/', $html);
+
+        $html = $this->get('/zonas?buscar=VILLA')->assertOk()->assertSee('value="VILLA"', false)->getContent();
+        foreach (['Villa Arturo', 'Villa Sol 1', 'Villa Sol 2'] as $barrio) {
+            $this->assertFalse($oculta($html, $barrio), $barrio);
+        }
+        foreach (['Jorori', 'Tundi', 'Viana'] as $barrio) {
+            $this->assertTrue($oculta($html, $barrio), $barrio);
+        }
+        $this->assertStringContainsString('<tr id="sin-resultados"  hidden >', $html);
+
+        $html = $this->get('/zonas?buscar=zzz')->assertOk()->getContent();
+        $this->assertTrue($oculta($html, 'Viana'));
+        $this->assertStringNotContainsString('<tr id="sin-resultados"  hidden >', $html);
     }
 
     public function test_agregar_una_zona(): void

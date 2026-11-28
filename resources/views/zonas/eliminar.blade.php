@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titulo', 'Eliminar zona de delivery')
 @section('web')
-<h1>Eliminar zona de delivery</h1>
+@include('partials.cabecera', ['titulo' => 'Eliminar zona de delivery', 'dibujo' => 'moto'])
 <a class="enlace-volver" href="{{ route('zonas.index') }}">&lsaquo; Volver a zonas de delivery</a>
 
 <form class="tarjeta tarjeta--angosta" method="POST" action="{{ route('zonas.eliminar', $zona) }}">
@@ -13,7 +13,7 @@
     <p class="ayuda">Si solo quieres pausarla, desmarca «Zona activa» al editar.</p>
     <div class="botones">
         <a class="boton boton--claro" href="{{ route('zonas.index') }}">Cancelar</a>
-        <button class="boton" type="submit">Sí, eliminar</button>
+        <button class="boton boton--peligro" type="submit">Sí, eliminar</button>
     </div>
 </form>
 @endsection

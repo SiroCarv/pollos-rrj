@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -22,4 +24,16 @@ class ZonaDelivery extends Model
     protected $fillable = ['nombre', 'tarifa_base', 'recargo_lluvia', 'activo'];
 
     protected $casts = ['tarifa_base' => 'decimal:2', 'recargo_lluvia' => 'decimal:2', 'activo' => 'boolean'];
+
+    /** Orden alfabético por barrio (SCRUM-50), sin importar mayúsculas ni tildes: "Villa Sol 2" va antes que "Villa Sol 10". */
+    public static function porNombre(Collection $zonas): Collection
+    {
+        return $zonas->sortBy(fn (self $z) => self::normalizar($z->nombre), SORT_NATURAL)->values();
+    }
+
+    /** "Villa Árbol" -> "villa arbol", para ordenar y buscar. */
+    public static function normalizar(string $texto): string
+    {
+        return Str::lower(Str::ascii(trim($texto)));
+    }
 }

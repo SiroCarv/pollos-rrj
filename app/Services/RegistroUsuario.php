@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Registro de usuario con aprobación (SCRUM-38, RF-01.4, CU-16). Lo usan la pantalla M26 de la app (API)
- * y W12 de la web: la cuenta se crea PENDIENTE y sin roles; no puede ingresar hasta que la propietaria
+ * y W12 de la web. Se pide el correo, que solo sirve para recuperar la contraseña (se ingresa con usuario
+ * y contraseña). La cuenta se crea PENDIENTE y sin roles; no puede ingresar hasta que la propietaria
  * la apruebe en "Usuarios y roles" (W10). Solo se ofrecen los roles de cajera y cocina.
  */
 class RegistroUsuario
@@ -21,6 +22,7 @@ class RegistroUsuario
         return [
             'nombre_completo' => ['required', 'string', 'min:3', 'max:100'],
             'usuario'         => ['required', 'string', 'min:3', 'max:50', 'regex:/^[A-Za-z0-9._-]+$/', 'unique:usuario,usuario'],
+            'email'           => ['required', 'email', 'max:100', 'unique:usuario,email'],
             'password'        => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
             'rol'             => ['required', 'in:' . implode(',', self::ROLES_OFRECIDOS)],
         ];
@@ -35,6 +37,10 @@ class RegistroUsuario
             'usuario.min'              => 'El usuario debe tener al menos 3 caracteres.',
             'usuario.regex'            => 'El usuario solo puede tener letras, números, punto, guion y guion bajo.',
             'usuario.unique'           => 'Ese usuario ya existe. Elija otro.',
+            'email.required'           => 'Escriba su correo.',
+            'email.email'              => 'El correo no está bien escrito.',
+            'email.max'                => 'El correo es demasiado largo.',
+            'email.unique'             => 'Ese correo ya lo usa otra cuenta.',
             'password.required'        => 'Escriba una contraseña.',
             'password.min'             => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed'       => 'Las contraseñas no coinciden.',
@@ -49,6 +55,7 @@ class RegistroUsuario
         return Usuario::create([
             'nombre_completo'   => trim($datos['nombre_completo']),
             'usuario'           => trim($datos['usuario']),
+            'email'             => trim($datos['email']),
             'password'          => Hash::make($datos['password']),
             'activo'            => false,
             'estado'            => Usuario::PENDIENTE,

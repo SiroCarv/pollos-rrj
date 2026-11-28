@@ -14,10 +14,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:30,1');
 Route::post('registro', [AuthController::class, 'registro'])->middleware('throttle:10,1');   // M26: queda pendiente de aprobación
+Route::post('recuperar', [AuthController::class, 'recuperar'])->middleware('throttle:6,1');   // M27 (SCRUM-39)
 
-Route::middleware('token')->group(function () {
+Route::middleware(['token', 'clave.vigente'])->group(function () {
     Route::get('yo', [AuthController::class, 'yo']);
     Route::post('logout', [AuthController::class, 'logout']);
+    Route::post('cambiar-clave', [AuthController::class, 'cambiarClave'])->middleware('throttle:10,1');   // M29
 
     // Cajera y propietaria: pedido, cobro y entrega
     Route::middleware('rol:Cajera,Propietaria')->group(function () {
@@ -38,11 +40,12 @@ Route::middleware('token')->group(function () {
         Route::post('{pedido}/listo', [CocinaController::class, 'listo'])->whereNumber('pedido');
     });
 
-    // Solo propietaria: caja y arqueo
-    Route::middleware('rol:Propietaria')->prefix('caja')->group(function () {
+    // Cajera y propietaria: caja y arqueo (SCRUM-41, 43 y 47)
+    Route::middleware('rol:Cajera,Propietaria')->prefix('caja')->group(function () {
         Route::get('/', [CajaController::class, 'estado']);
         Route::post('abrir', [CajaController::class, 'abrir']);
         Route::post('conteo', [CajaController::class, 'contar']);
         Route::post('cerrar', [CajaController::class, 'cerrar']);
+        Route::get('{caja}/arqueo', [CajaController::class, 'arqueo'])->whereNumber('caja');
     });
 });

@@ -1,7 +1,9 @@
 package bo.pollosrrj.app.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,10 +47,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import bo.pollosrrj.app.R
 import java.util.Locale
 
 /** 67.0 -> "Bs 67"; 67.5 -> "Bs 67.50" */
@@ -94,24 +103,27 @@ fun Pantalla(
 ) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(titulo, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    if (onAtras != null) {
-                        TextButton(onClick = onAtras, colors = ButtonDefaults.textButtonColors(contentColor = Crema)) {
-                            Text("<", fontWeight = FontWeight.Bold)
+            Column {
+                TopAppBar(
+                    title = { Text(titulo, fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        if (onAtras != null) {
+                            TextButton(onClick = onAtras, colors = ButtonDefaults.textButtonColors(contentColor = Amarillo)) {
+                                Text("<", fontWeight = FontWeight.Bold)
+                            }
                         }
-                    }
-                },
-                actions = acciones,
-                // Barra oscura como la cabecera del panel web.
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Espresso,
-                    titleContentColor = Crema,
-                    navigationIconContentColor = Crema,
-                    actionIconContentColor = Crema,
-                ),
-            )
+                    },
+                    actions = acciones,
+                    // Barra oscura con toldo, como la cabecera del panel web.
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Tinta,
+                        titleContentColor = Papel,
+                        navigationIconContentColor = Amarillo,
+                        actionIconContentColor = Papel,
+                    ),
+                )
+                Toldo()
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
         content = contenido,
@@ -152,44 +164,41 @@ fun MensajeError(texto: String?, onReintentar: (() -> Unit)? = null) {
     }
 }
 
+/** Tarjeta tipo ticket (borde inferior en zigzag). */
 @Composable
 fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Borde),
+        shape = FormaTicket,
+        colors = CardDefaults.cardColors(containerColor = Papel),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { contenido() }
+        Column(
+            Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) { contenido() }
     }
 }
 
-/** Tarjeta con franja de color a la izquierda, como las tarjetas de módulos y estados de la web. */
+/** Tarjeta con franja de color a la izquierda, para ver de un vistazo el estado de un pedido. */
 @Composable
 fun TarjetaBorde(franja: Color, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Borde),
+        colors = CardDefaults.cardColors(containerColor = Papel),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(franja))
+            Box(Modifier.width(7.dp).fillMaxHeight().background(franja))
             Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { contenido() }
         }
     }
 }
 
-/** Opción del inicio: tarjeta con franja naranja, como los módulos del panel web. */
-@Composable
-fun BotonModulo(texto: String, onClick: () -> Unit) {
-    TarjetaBorde(Naranja, Modifier.clickable { onClick() }) {
-        Text(texto, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
-    }
-}
-
 // ---------- Botones con la forma y los colores del panel web ----------
-private val FormaBoton = RoundedCornerShape(10.dp)
+private val FormaBoton = RoundedCornerShape(12.dp)
 
-/** Botón principal: naranja con letra blanca (como `.boton` de la web). */
+/** Botón principal: amarillo con letra oscura (como `.boton` de la web). */
 @Composable
 fun Boton(
     onClick: () -> Unit,
@@ -198,7 +207,15 @@ fun Boton(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
-    Button(onClick = onClick, modifier = modifier, enabled = enabled, shape = FormaBoton, contentPadding = contentPadding, content = content)
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = FormaBoton,
+        colors = ButtonDefaults.buttonColors(containerColor = Amarillo, contentColor = AmarilloTinta),
+        contentPadding = contentPadding,
+        content = content,
+    )
 }
 
 /** Botón secundario: blanco con borde suave (como `.boton--claro` de la web). */
@@ -215,14 +232,14 @@ fun BotonClaro(
         modifier = modifier,
         enabled = enabled,
         shape = FormaBoton,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Espresso),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Papel, contentColor = Tinta),
         border = BorderStroke(1.5.dp, Borde),
         contentPadding = contentPadding,
         content = content,
     )
 }
 
-/** Opción elegida: fondo durazno y borde naranja (como el enlace activo del menú web). */
+/** Opción elegida: fondo oscuro con letra amarilla. */
 @Composable
 fun BotonElegido(
     onClick: () -> Unit,
@@ -234,8 +251,8 @@ fun BotonElegido(
         onClick = onClick,
         modifier = modifier,
         shape = FormaBoton,
-        colors = ButtonDefaults.buttonColors(containerColor = Durazno, contentColor = NaranjaOsc),
-        border = BorderStroke(1.5.dp, Naranja),
+        colors = ButtonDefaults.buttonColors(containerColor = Tinta, contentColor = Amarillo),
+        border = BorderStroke(1.5.dp, Tinta),
         contentPadding = contentPadding,
         content = content,
     )
@@ -298,6 +315,77 @@ fun Segmentos(opciones: List<Pair<String, String>>, elegido: String?, onElegir: 
     }
 }
 
+/**
+ * Opción grande con su dibujo arriba y el texto abajo (platos, canal, entrega y forma de pago).
+ * La elegida se ve amarilla con borde oscuro. `marca` es la etiqueta de la esquina, por ejemplo "x2".
+ */
+@Composable
+fun TarjetaOpcion(
+    titulo: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes imagen: Int? = null,
+    detalle: String? = null,
+    elegida: Boolean = false,
+    marca: String? = null,
+    tamanoImagen: Dp = 64.dp,
+) {
+    val forma = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .clip(forma)
+            .background(if (elegida) AmarilloClaro else Papel)
+            .border(if (elegida) 3.dp else 1.5.dp, if (elegida) Tinta else Borde, forma)
+            .selectable(selected = elegida, onClick = onClick, role = Role.Button),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (imagen != null) Dibujo(imagen, tamanoImagen)
+            Text(titulo, color = Tinta, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+            if (detalle != null) Text(detalle, color = Tinta, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+        }
+        if (marca != null) {
+            Text(
+                marca,
+                color = Amarillo,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Tinta, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+/** 20000 -> "Bs 200"; 50 -> "Bs 0,50" */
+fun etiquetaDinero(centavos: Int): String =
+    if (centavos >= 100) "Bs ${centavos / 100}" else "Bs 0,${centavos.toString().padStart(2, '0')}"
+
+/** Dibujo genérico de un billete (rectángulo) o de una moneda (círculo) con su valor. Un toque suma uno. */
+@Composable
+fun FichaDinero(centavos: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val esBillete = centavos >= 1000
+    val forma = if (esBillete) RoundedCornerShape(6.dp) else CircleShape
+    Box(
+        modifier = modifier
+            .size(width = if (esBillete) 62.dp else 46.dp, height = if (esBillete) 38.dp else 46.dp)
+            .clip(forma)
+            .background(if (esBillete) Color(0xFFD5ECDB) else AmarilloClaro)
+            .border(2.dp, if (esBillete) Verde else Color(0xFFA8581C), forma)
+            .clickable(onClickLabel = "Sumar ${etiquetaDinero(centavos)}", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (esBillete) etiquetaDinero(centavos) else etiquetaDinero(centavos).removePrefix("Bs "),
+            color = Tinta,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
 /** Lista desplegable de una sola elección. `opciones` = (valor, etiqueta). */
 @Composable
 fun Desplegable(texto: String, opciones: List<Pair<String?, String>>, onElegir: (String?) -> Unit) {
@@ -335,8 +423,25 @@ fun FilaCheck(texto: String, marcado: Boolean, onCambio: (Boolean) -> Unit, extr
 
 /** Color del borde/estado de un pedido, igual que en la web. */
 fun colorEstado(estado: String): Color = when (estado) {
-    "pendiente" -> Color(0xFFF2A900)
-    "en_preparacion" -> Color(0xFFD9541E)
-    "listo" -> Color(0xFF2E7D32)
-    else -> Color(0xFF8A7B72)
+    "pendiente" -> Amarillo
+    "en_preparacion" -> Rojo
+    "listo" -> Verde
+    else -> Color(0xFF9D9184)
+}
+
+/** M31: sin una caja abierta no se registran ventas. */
+@Composable
+fun DialogoCajaCerrada(onSi: () -> Unit, onNo: () -> Unit) {
+    Dialog(onDismissRequest = onNo) {
+        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Papel)) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Ilustrado(R.drawable.ilu_luna, tamano = 88.dp)
+                Text("Caja cerrada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("No hay una caja abierta, así que la venta no se registra.")
+                Text("¿Quiere ir a abrir la caja?")
+                Boton(onClick = onSi, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sí, ir a la apertura de caja") }
+                BotonClaro(onClick = onNo, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("No") }
+            }
+        }
+    }
 }

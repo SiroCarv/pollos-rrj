@@ -4,135 +4,112 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ArqueoCaja;
-use App\Models\Pedido;
+use App\Services\Caja;
 use App\Services\Jornada;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
-/** Apertura, conteo de billetes y cierre de la jornada (CU-03). Solo la propietaria. */
+/** Apertura, conteo y cierre de la caja desde la app (CU-03). La usan la cajera y la propietaria. */
 class CajaController extends Controller
 {
-    public const DENOMINACIONES = [200, 100, 50, 20, 10, 5, 2, 1];
+    public function __construct(private Caja $caja)
+    {
+    }
 
+    /** Estado de la caja: la abierta (si la hay), las denominaciones y el último cierre. */
     public function estado(): JsonResponse
     {
-        $jornada = ArqueoCaja::abierta();
-        $ultimo = ArqueoCaja::whereNotNull('cerrado_en')->orderByDesc('fecha_trabajo')->first();
+        $abierta = ArqueoCaja::abierta();
+        $ultimo = ArqueoCaja::where('estado', ArqueoCaja::CERRADA)->orderByDesc('fecha_hora_cierre')->orderByDesc('id')->first();
 
         return response()->json([
-            'abierta'        => $jornada !== null,
-            'fecha_trabajo'  => ($jornada?->fecha_trabajo ?? Jornada::fechaTrabajo())->toDateString(),
-            'caja_inicial'   => $jornada ? (float) $jornada->caja_inicial : null,
-            'ya_conto'       => $jornada?->efectivo_contado !== null,
-            'denominaciones' => self::DENOMINACIONES,
-            'ultimo_cierre'  => $ultimo ? ['fecha_trabajo' => $ultimo->fecha_trabajo->toDateString(), 'diferencia' => (float) $ultimo->diferencia] : null,
+            'abierta'             => $abierta !== null,
+            'numero'              => $abierta?->id,
+            'abierta_por'         => $abierta?->usuario?->nombre_completo,
+            'fecha_hora_apertura' => $abierta?->fecha_hora_apertura?->toIso8601String(),
+            'saldo_inicial'       => $abierta ? (float) $abierta->caja_inicial : null,
+            'fecha_trabajo'       => ($abierta?->fecha_trabajo ?? Jornada::fechaTrabajo())->toDateString(),
+            'ahora'               => now()->toIso8601String(),
+            'denominaciones'      => Caja::DENOMINACIONES,
+            'ultimo_cierre'       => $ultimo ? [
+                'numero'              => $ultimo->id,
+                'fecha_trabajo'       => $ultimo->fecha_trabajo->toDateString(),
+                'diferencia_efectivo' => (float) $ultimo->diferencia_efectivo,
+                'diferencia_qr'       => $ultimo->diferencia_qr !== null ? (float) $ultimo->diferencia_qr : null,
+            ] : null,
         ]);
     }
 
-    /** La propietaria anota la caja inicial y abre la jornada. */
+    /** Abre la caja anotando los billetes y monedas con los que empieza; el sistema calcula el saldo inicial. */
     public function abrir(Request $request): JsonResponse
     {
         if (ArqueoCaja::abierta()) {
-            return response()->json(['message' => 'Ya hay una jornada abierta.'], 422);
+            return response()->json(['message' => 'Ya hay una caja abierta. Ciérrela antes de abrir otra.'], 422);
         }
 
-        $datos = $request->validate(['caja_inicial' => ['required', 'numeric', 'min:0', 'max:100000']],
-            ['caja_inicial.required' => 'Anote la caja inicial con la que abre la jornada.']);
-
-        $fecha = Jornada::fechaTrabajo()->toDateString();
-        if (ArqueoCaja::where('fecha_trabajo', $fecha)->exists()) {
-            throw ValidationException::withMessages(['caja_inicial' => 'La jornada del ' . $fecha . ' ya tiene su arqueo.']);
-        }
-
-        ArqueoCaja::create(['usuario_id' => $request->user()->id, 'fecha_trabajo' => $fecha, 'caja_inicial' => $datos['caja_inicial']]);
+        $datos = $request->validate(Caja::reglasConteo() + ['observaciones' => ['nullable', 'string', 'max:255']], Caja::mensajesConteo());
+        $this->caja->abrir($request->user(), $datos['conteo'], $datos['observaciones'] ?? null);
 
         return $this->estado()->setStatusCode(201);
     }
 
-    /** Conteo de billetes y monedas: compara con lo que dice el sistema y devuelve el resultado. */
+    /** Calcula el arqueo con lo contado, sin guardar nada todavía (M24 y M25). */
     public function contar(Request $request): JsonResponse
     {
-        $jornada = ArqueoCaja::abierta();
-        if (! $jornada) {
-            return response()->json(['message' => 'Primero abra la jornada con la caja inicial.'], 422);
+        $caja = ArqueoCaja::abierta();
+        if (! $caja) {
+            return $this->sinCaja();
+        }
+        $datos = $this->validarCierre($request);
+
+        return response()->json($this->caja->arqueo($caja, $datos['conteo'], (float) $datos['qr_en_cuenta']) + $this->caja->datosCierre($caja));
+    }
+
+    /** Cierra la caja, guarda la fecha, la hora y quién la cerró (M35). */
+    public function cerrar(Request $request): JsonResponse
+    {
+        $caja = ArqueoCaja::abierta();
+        if (! $caja) {
+            return $this->sinCaja();
+        }
+        $datos = $this->validarCierre($request);
+
+        // Si la app mandó el número de la caja que contó, se evita cerrar otra distinta.
+        if ($request->filled('numero') && (int) $request->input('numero') !== $caja->id) {
+            return response()->json(['message' => 'La caja cambió mientras contaba. Vuelva a abrir la pantalla de cierre.'], 422);
         }
 
-        $datos = $request->validate([
-            'conteo'        => ['required', 'array'],
-            'conteo.*'      => ['integer', 'min:0', 'max:5000'],
+        return response()->json($this->caja->cerrar($caja, $request->user(), $datos['conteo'], (float) $datos['qr_en_cuenta'], $datos['observaciones'] ?? null));
+    }
+
+    /** Arqueo listo para imprimir (la app lo abre y lo manda a la impresora). */
+    public function arqueo(Request $request, ArqueoCaja $caja): View|JsonResponse
+    {
+        if ($caja->estado !== ArqueoCaja::CERRADA) {
+            return response()->json(['message' => 'Esa caja todavía está abierta.'], 422);
+        }
+        $usuario = $request->user();
+        if (! $usuario->tieneRol('Propietaria') && ! in_array($usuario->id, [$caja->usuario_id, $caja->usuario_cierre_id], true)) {
+            return response()->json(['message' => 'Solo puede imprimir las cajas que usted abrió o cerró.'], 403);
+        }
+
+        return view('caja.arqueo', ['caja' => $caja->load(['usuario', 'usuarioCierre', 'conteos'])]);
+    }
+
+    private function validarCierre(Request $request): array
+    {
+        return $request->validate(Caja::reglasConteo() + [
+            'qr_en_cuenta'  => ['required', 'numeric', 'min:0', 'max:1000000'],
             'observaciones' => ['nullable', 'string', 'max:255'],
+        ], Caja::mensajesConteo() + [
+            'qr_en_cuenta.required' => 'Anote el total QR que figura en la cuenta (si no hubo, escriba 0).',
+            'qr_en_cuenta.numeric'  => 'El total QR debe ser un número.',
         ]);
-
-        $contado = 0;
-        foreach (self::DENOMINACIONES as $d) {
-            $contado += $d * (int) ($datos['conteo'][$d] ?? 0);
-        }
-
-        $jornada->update($this->totales($jornada) + ['efectivo_contado' => $contado, 'observaciones' => $datos['observaciones'] ?? null]);
-        $jornada->update(['diferencia' => $contado - $this->esperado($jornada)]);
-
-        return response()->json($this->resultado($jornada->fresh()));
     }
 
-    /** Cierra la jornada: recalcula con las ventas finales y guarda el arqueo. */
-    public function cerrar(): JsonResponse
+    private function sinCaja(): JsonResponse
     {
-        $jornada = ArqueoCaja::abierta();
-        if (! $jornada || $jornada->efectivo_contado === null) {
-            return response()->json(['message' => 'Primero cuente el efectivo de la caja.'], 422);
-        }
-
-        $jornada->update($this->totales($jornada));
-        $jornada->update(['diferencia' => $jornada->efectivo_contado - $this->esperado($jornada), 'cerrado_en' => now()]);
-
-        return response()->json($this->resultado($jornada->fresh()) + ['cerrada' => true]);
-    }
-
-    private function resultado(ArqueoCaja $j): array
-    {
-        $dif = (float) $j->diferencia;
-
-        return [
-            'fecha_trabajo'    => $j->fecha_trabajo->toDateString(),
-            'caja_inicial'     => (float) $j->caja_inicial,
-            'total_efectivo'   => (float) $j->total_efectivo_sistema,   // ventas en efectivo SIN delivery
-            'total_qr'         => (float) $j->total_qr_sistema,         // cobrado por QR, CON delivery
-            'delivery_qr'      => (float) $j->total_delivery_qr,        // parte del QR que se transfiere al motoquero
-            'total_recaudado'  => (float) $j->total_ventas_sistema,     // efectivo (sin delivery) + QR
-            'esperado'         => $this->esperado($j),
-            'contado'          => (float) $j->efectivo_contado,
-            'diferencia'       => $dif,
-            'resultado'        => $dif == 0.0 ? 'cuadra' : ($dif < 0 ? 'faltante' : 'sobrante'),
-        ];
-    }
-
-    /** Efectivo esperado = caja inicial + ventas en efectivo sin la tarifa de delivery (la cobra el motoquero). */
-    private function esperado(ArqueoCaja $j): float
-    {
-        return (float) $j->caja_inicial + (float) $j->total_efectivo_sistema;
-    }
-
-    private function ventas(ArqueoCaja $j)
-    {
-        return Pedido::where('fecha_trabajo', $j->fecha_trabajo->toDateString())->where('pagado', true)->get();
-    }
-
-    private function totales(ArqueoCaja $j): array
-    {
-        $v = $this->ventas($j);
-        $efectivo = $v->where('metodo_pago', 'efectivo');
-        $qr = $v->where('metodo_pago', 'qr');
-
-        // Informe 4.3.1 y RF-05.2: el efectivo va sin delivery (lo cobra el motoquero en mano), el QR va con delivery
-        // y el total recaudado es efectivo + QR.
-        $efectivoSinDelivery = $efectivo->sum('total') - $efectivo->sum('costo_delivery');
-
-        return [
-            'total_efectivo_sistema' => $efectivoSinDelivery,
-            'total_qr_sistema'       => $qr->sum('total'),
-            'total_delivery_qr'      => $qr->sum('costo_delivery'),
-            'total_ventas_sistema'   => $efectivoSinDelivery + $qr->sum('total'),
-        ];
+        return response()->json(['message' => 'No hay una caja abierta.', 'codigo' => 'caja_cerrada'], 409);
     }
 }

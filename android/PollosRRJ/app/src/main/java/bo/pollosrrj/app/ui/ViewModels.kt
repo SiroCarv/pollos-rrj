@@ -11,11 +11,13 @@ import androidx.lifecycle.viewModelScope
 import bo.pollosrrj.app.data.CajaEstadoDto
 import bo.pollosrrj.app.data.CajaResultadoDto
 import bo.pollosrrj.app.data.CalculoDto
+import bo.pollosrrj.app.data.CierreRequest
 import bo.pollosrrj.app.data.ExtraItem
 import bo.pollosrrj.app.data.MenuDto
 import bo.pollosrrj.app.data.PedidoDto
 import bo.pollosrrj.app.data.PedidoRequest
 import bo.pollosrrj.app.data.PlatoItem
+import bo.pollosrrj.app.data.RecuperarDto
 import bo.pollosrrj.app.data.RegistroRequest
 import bo.pollosrrj.app.data.Repositorio
 import bo.pollosrrj.app.data.Resultado
@@ -66,6 +68,7 @@ class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewMod
     private val servidor = sesion.baseUrl
     var nombre by mutableStateOf("")
     var usuario by mutableStateOf("")
+    var correo by mutableStateOf("")
     var clave by mutableStateOf("")
     var confirmar by mutableStateOf("")
     var rol by mutableStateOf("Cajera")
@@ -78,7 +81,8 @@ class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewMod
 
     fun enviar() {
         error = when {
-            nombre.isBlank() || usuario.isBlank() || clave.isBlank() || confirmar.isBlank() -> "Complete todos los campos."
+            nombre.isBlank() || usuario.isBlank() || correo.isBlank() || clave.isBlank() || confirmar.isBlank() -> "Complete todos los campos."
+            !correo.trim().matches(Regex("""[^@\s]+@[^@\s]+\.[^@\s]+""")) -> "El correo no está bien escrito."
             clave.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
             clave != confirmar -> "Las contraseñas no coinciden."
             else -> null
@@ -86,12 +90,69 @@ class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewMod
         if (error != null) return
         cargando = true
         viewModelScope.launch {
-            val r = repo.registrar(servidor, RegistroRequest(nombre.trim(), usuario.trim(), clave, confirmar, rol))
+            val r = repo.registrar(servidor, RegistroRequest(nombre.trim(), usuario.trim(), correo.trim(), clave, confirmar, rol))
             cargando = false
             when (r) {
                 is Resultado.Ok -> enviado = true
                 is Resultado.Error -> error = r.mensaje
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Recuperar contraseña (M27, M28 y M30) y cambio obligatorio de la temporal (M29)
+// ---------------------------------------------------------------------------------------------
+class RecuperarViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel() {
+    private val servidor = sesion.baseUrl
+    var usuario by mutableStateOf("")
+    var resultado by mutableStateOf<RecuperarDto?>(null)
+        private set
+    var cargando by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    fun pedir() {
+        if (usuario.isBlank()) {
+            error = "Escribe tu usuario."
+            return
+        }
+        cargando = true
+        error = null
+        viewModelScope.launch {
+            when (val r = repo.recuperar(servidor, usuario)) {
+                is Resultado.Ok -> resultado = r.dato
+                is Resultado.Error -> error = if (r.codigo == 429) "Demasiados intentos. Espera un minuto." else r.mensaje
+            }
+            cargando = false
+        }
+    }
+}
+
+class ClaveViewModel(private val repo: Repositorio) : ViewModel() {
+    var actual by mutableStateOf("")
+    var nueva by mutableStateOf("")
+    var repetir by mutableStateOf("")
+    var cargando by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    fun guardar() {
+        error = when {
+            actual.isBlank() || nueva.isBlank() || repetir.isBlank() -> "Completa los tres campos."
+            nueva.length < 8 -> "La contraseña debe tener al menos 8 caracteres."
+            nueva != repetir -> "Las contraseñas no coinciden."
+            else -> null
+        }
+        if (error != null) return
+        cargando = true
+        viewModelScope.launch {
+            // Si sale bien, la Sesion cambia y la navegación pasa sola al inicio.
+            val r = repo.cambiarClave(actual, nueva, repetir)
+            if (r is Resultado.Error) error = r.mensaje
+            cargando = false
         }
     }
 }
@@ -126,6 +187,7 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
     // Paso 1 y 2: producto_id -> cantidad
     val platos = mutableStateMapOf<Int, Int>()
     val puraPapa = mutableStateMapOf<Int, Int>()
+    val puroArroz = mutableStateMapOf<Int, Int>()
     val extras = mutableStateMapOf<Int, Int>()
 
     // Paso 3 y 4
@@ -140,9 +202,20 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
     var calculo by mutableStateOf<CalculoDto?>(null)
         private set
     var metodoPago by mutableStateOf<String?>(null)
-    var billete by mutableStateOf<Double?>(null)
+    /** Efectivo (SCRUM-48): denominación en centavos -> cantidad de billetes o monedas que entrega. */
+    val billetes = mutableStateMapOf<Int, Int>()
+    /** Pago mixto: lo que el cliente entrega en efectivo, tal como se escribe. */
+    var efectivoMixto by mutableStateOf("")
     var registrado by mutableStateOf<PedidoDto?>(null)
         private set
+
+    /** true cuando no hay una caja abierta: se muestra el aviso "Caja cerrada" y la venta no se registra. */
+    var cajaCerrada by mutableStateOf(false)
+
+    val montoMixto: Double? get() = efectivoMixto.trim().replace(',', '.').toDoubleOrNull()
+
+    /** El efectivo del pago mixto debe ser mayor que cero y menor que el total. */
+    fun mixtoValido(total: Double): Boolean = montoMixto?.let { it > 0 && it < total } == true
 
     val esDelivery: Boolean get() = tipoEntrega == "delivery"
     val cantidadPlatos: Int get() = platos.values.sum()
@@ -169,24 +242,34 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
             return m.platos.sumOf { it.precio * (platos[it.id] ?: 0) }
         }
 
-    /** Pura papa + porciones extra. Solo para mostrar en pantalla. */
+    /** Pura papa, puro arroz y porciones extra. Solo para mostrar en pantalla. */
     val totalExtrasLocal: Double
         get() {
             val m = menu ?: return 0.0
-            val papa = m.recargoPuraPapa * puraPapa.values.sum()
-            return papa + m.extras.sumOf { it.precio * (extras[it.id] ?: 0) }
+            val recargos = m.recargoPuraPapa * puraPapa.values.sum() + m.recargoPuroArroz * puroArroz.values.sum()
+            return recargos + m.extras.sumOf { it.precio * (extras[it.id] ?: 0) }
         }
+
+    /** Lo que suman los billetes y monedas marcados, en centavos. */
+    val recibidoCentavos: Int get() = billetes.entries.sumOf { it.key * it.value }
+
+    /** Unidades de un pollo que todavía no son ni pura papa ni puro arroz. */
+    fun presasNormales(id: Int): Int = (platos[id] ?: 0) - (puraPapa[id] ?: 0) - (puroArroz[id] ?: 0)
 
     val subtotalLocal: Double get() = totalPlatosLocal + totalExtrasLocal
 
+    /** Se llama cada vez que se entra al primer paso: además del menú, revisa si hay una caja abierta. */
     fun cargarMenu() {
-        if (menu != null || cargando) return
-        cargando = true
+        if (cargando) return
+        cargando = menu == null
         error = null
         viewModelScope.launch {
             when (val r = repo.menu()) {
-                is Resultado.Ok -> menu = r.dato
-                is Resultado.Error -> error = r.mensaje
+                is Resultado.Ok -> {
+                    menu = r.dato
+                    cajaCerrada = r.dato.cajaAbierta == false
+                }
+                is Resultado.Error -> if (menu == null) error = r.mensaje
             }
             cargando = false
         }
@@ -196,20 +279,40 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
         val nueva = ((platos[id] ?: 0) + delta).coerceIn(0, 50)
         if (nueva == 0) {
             platos.remove(id)
-            puraPapa.remove(id)          // si se quita el plato, también su pura papa
+            puraPapa.remove(id)          // si se quita el plato, también su pura papa y su puro arroz
+            puroArroz.remove(id)
         } else {
             platos[id] = nueva
-            val papa = puraPapa[id] ?: 0
-            if (papa > nueva) puraPapa[id] = nueva
+            // Entre pura papa y puro arroz no pueden superar las presas pedidas: sobra primero el arroz.
+            val papa = minOf(puraPapa[id] ?: 0, nueva)
+            guardar(puraPapa, id, papa)
+            guardar(puroArroz, id, minOf(puroArroz[id] ?: 0, nueva - papa))
         }
         calculo = null
     }
 
-    fun cambiarPuraPapa(id: Int, delta: Int) {
-        val maximo = platos[id] ?: 0
-        val nueva = ((puraPapa[id] ?: 0) + delta).coerceIn(0, maximo)
-        if (nueva == 0) puraPapa.remove(id) else puraPapa[id] = nueva
+    fun cambiarPuraPapa(id: Int, delta: Int) = cambiarOpcion(puraPapa, id, delta)
+
+    fun cambiarPuroArroz(id: Int, delta: Int) = cambiarOpcion(puroArroz, id, delta)
+
+    private fun cambiarOpcion(opcion: MutableMap<Int, Int>, id: Int, delta: Int) {
+        val actual = opcion[id] ?: 0
+        guardar(opcion, id, (actual + delta).coerceIn(0, actual + presasNormales(id)))
         calculo = null
+    }
+
+    private fun guardar(mapa: MutableMap<Int, Int>, id: Int, valor: Int) {
+        if (valor <= 0) mapa.remove(id) else mapa[id] = valor
+    }
+
+    fun cambiarBillete(centavos: Int, delta: Int) {
+        guardar(billetes, centavos, ((billetes[centavos] ?: 0) + delta).coerceIn(0, 100))
+        error = null
+    }
+
+    fun quitarBilletes() {
+        billetes.clear()
+        error = null
     }
 
     fun cambiarExtra(id: Int, delta: Int) {
@@ -228,7 +331,7 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
     }
 
     private fun armar(cobro: Boolean): PedidoRequest = PedidoRequest(
-        platos = platos.map { (id, cant) -> PlatoItem(id, cant, puraPapa[id] ?: 0) },
+        platos = platos.map { (id, cant) -> PlatoItem(id, cant, puraPapa[id] ?: 0, puroArroz[id] ?: 0) },
         extras = extras.map { (id, cant) -> ExtraItem(id, cant) },
         tipoPedido = tipoPedido,
         tipoEntrega = tipoEntrega ?: "llevar",
@@ -237,7 +340,8 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
         zonaId = if (esDelivery) zonaId else null,
         lluvia = esDelivery && lluvia,
         metodoPago = if (cobro) metodoPago else null,
-        montoRecibido = if (cobro && metodoPago == "efectivo") billete else null,
+        billetes = if (cobro && metodoPago == "efectivo") billetes.entries.associate { it.key.toString() to it.value } else null,
+        montoEfectivo = if (cobro && metodoPago == "mixto") montoMixto else null,
     )
 
     /** Resumen (M10): el total lo calcula Laravel. */
@@ -253,7 +357,7 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
         }
     }
 
-    /** Cobro (M11/M12): registra el pedido. Queda "pendiente" y entra a la cola de cocina. */
+    /** Cobro (M11, M12 y M33): registra el pedido. Queda "pendiente" y entra a la cola de cocina. */
     fun cobrar(alRegistrar: () -> Unit) {
         if (cargando) return          // evita registrar dos veces si se toca dos veces
         cargando = true
@@ -266,7 +370,8 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
                     alRegistrar()
                 }
                 is Resultado.Error -> {
-                    error = r.mensaje
+                    // 409: la caja se cerró mientras se armaba el pedido.
+                    if (r.codigo == 409) cajaCerrada = true else error = r.mensaje
                     cargando = false
                 }
             }
@@ -383,21 +488,30 @@ class CocinaViewModel(private val repo: Repositorio) : ViewModel() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Caja y arqueo (M22 a M24)
+// Caja y arqueo (M22 a M25, M34 y M35)
 // ---------------------------------------------------------------------------------------------
 class CajaViewModel(private val repo: Repositorio) : ViewModel() {
     var estado by mutableStateOf<CajaEstadoDto?>(null)
         private set
+    /** Arqueo calculado, todavía sin cerrar (M24 y M25). */
     var resultado by mutableStateOf<CajaResultadoDto?>(null)
         private set
+    /** Caja recién cerrada (M35). */
+    var cierre by mutableStateOf<CajaResultadoDto?>(null)
+        private set
     var contando by mutableStateOf(false)
-    val conteo = mutableStateMapOf<Int, Int>()          // denominación -> cantidad
+        private set
+    val conteo = mutableStateMapOf<Int, Int>()          // denominación en centavos -> cantidad
+    var qrCuenta by mutableStateOf("")
     var cargando by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
-    var aviso by mutableStateOf<String?>(null)
+        private set
+    /** Hoja del arqueo lista para mandar a imprimir. */
+    var paraImprimir by mutableStateOf<String?>(null)
 
-    val contado: Int get() = conteo.entries.sumOf { it.key * it.value }
+    val totalContado: Double get() = conteo.entries.sumOf { it.key.toLong() * it.value } / 100.0
+    val montoQr: Double? get() = qrCuenta.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }
 
     fun cargar() {
         cargando = true
@@ -406,6 +520,11 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
                 is Resultado.Ok -> {
                     estado = r.dato
                     error = null
+                    // Si otra persona cerró la caja mientras se contaba, se vuelve al inicio del módulo.
+                    if (!r.dato.abierta) {
+                        resultado = null
+                        contando = false
+                    }
                 }
                 is Resultado.Error -> error = r.mensaje
             }
@@ -413,38 +532,70 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
         }
     }
 
-    fun abrir(cajaInicial: Double) {
-        cargando = true
-        error = null
-        viewModelScope.launch {
-            when (val r = repo.abrirCaja(cajaInicial)) {
-                is Resultado.Ok -> {
-                    estado = r.dato
-                    aviso = "Jornada abierta."
-                }
-                is Resultado.Error -> error = r.mensaje
-            }
-            cargando = false
-        }
-    }
-
-    fun cambiar(den: Int, delta: Int) {
-        val n = ((conteo[den] ?: 0) + delta).coerceIn(0, 5000)
+    fun poner(den: Int, cantidad: Int) {
+        val n = cantidad.coerceIn(0, 5000)
         if (n == 0) conteo.remove(den) else conteo[den] = n
     }
 
-    fun volverAContar() {
-        resultado = null
-        contando = true
-    }
+    fun cambiar(den: Int, delta: Int) = poner(den, (conteo[den] ?: 0) + delta)
 
-    /** Compara lo contado con lo que dice el sistema (M24). */
-    fun comparar() {
+    /** El servidor espera todas las denominaciones, también las que están en cero. */
+    private fun conteoCompleto(): Map<String, Int> =
+        (estado?.denominaciones ?: emptyList()).associate { it.toString() to (conteo[it] ?: 0) }
+
+    fun abrir() {
+        if (cargando) return
         cargando = true
         error = null
         viewModelScope.launch {
-            val mapa = conteo.entries.associate { it.key.toString() to it.value }
-            when (val r = repo.contar(mapa)) {
+            when (val r = repo.abrirCaja(conteoCompleto())) {
+                is Resultado.Ok -> {
+                    estado = r.dato
+                    conteo.clear()
+                }
+                is Resultado.Error -> error = r.mensaje
+            }
+            cargando = false
+        }
+    }
+
+    fun empezarCierre() {
+        conteo.clear()
+        qrCuenta = ""
+        resultado = null
+        error = null
+        contando = true
+    }
+
+    /** "<" o atrás: del resultado vuelve al conteo y del conteo a la caja abierta. Devuelve false si ya no hay pasos. */
+    fun retroceder(): Boolean = when {
+        resultado != null -> {
+            resultado = null
+            contando = true
+            true
+        }
+        contando -> {
+            contando = false
+            error = null
+            true
+        }
+        else -> false
+    }
+
+    private fun datosCierre(): CierreRequest? =
+        montoQr?.let { CierreRequest(conteoCompleto(), it, numero = estado?.numero) }
+
+    /** Compara lo contado y el QR de la cuenta con lo que registró el sistema (M24). */
+    fun calcular() {
+        val datos = datosCierre()
+        if (datos == null) {
+            error = "Anote el total QR que figura en la cuenta (si no hubo, escriba 0)."
+            return
+        }
+        cargando = true
+        error = null
+        viewModelScope.launch {
+            when (val r = repo.contar(datos)) {
                 is Resultado.Ok -> {
                     resultado = r.dato
                     contando = false
@@ -456,21 +607,41 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
     }
 
     fun cerrar() {
+        val datos = datosCierre() ?: return
+        if (cargando) return
         cargando = true
         error = null
         viewModelScope.launch {
-            when (val r = repo.cerrarCaja()) {
+            when (val r = repo.cerrarCaja(datos)) {
                 is Resultado.Ok -> {
+                    cierre = r.dato
                     resultado = null
+                    contando = false
                     conteo.clear()
-                    aviso = "Jornada del ${fechaCorta(r.dato.fechaTrabajo)} cerrada."
-                    cargar()
                 }
-                is Resultado.Error -> {
-                    error = r.mensaje
-                    cargando = false
-                }
+                is Resultado.Error -> error = r.mensaje
             }
+            cargando = false
+        }
+    }
+
+    fun abrirOtra() {
+        cierre = null
+        conteo.clear()
+        estado = null
+        cargar()
+    }
+
+    fun imprimir() {
+        val numero = cierre?.numero ?: return
+        cargando = true
+        error = null
+        viewModelScope.launch {
+            when (val r = repo.arqueo(numero)) {
+                is Resultado.Ok -> paraImprimir = r.dato
+                is Resultado.Error -> error = r.mensaje
+            }
+            cargando = false
         }
     }
 }

@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'rol'   => \App\Http\Middleware\ExigirRol::class,
             'token' => \App\Http\Middleware\AutenticarToken::class,
+            'clave.vigente' => \App\Http\Middleware\ExigirClaveNueva::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

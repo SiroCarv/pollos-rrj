@@ -18,7 +18,8 @@
 <body>
 <header class="barra">
     <a class="barra__marca" href="{{ route('panel') }}">
-        <span>Pollería Pollos RR&amp;J</span>
+        <img src="{{ asset('img/logo.svg') }}" alt="">
+        <span>Pollos <b>RR&amp;J</b></span>
     </a>
     <div class="barra__usuario">
         <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
@@ -32,6 +33,7 @@
         </form>
     </div>
 </header>
+<div class="toldo" aria-hidden="true"></div>
 
 <div class="web{{ request()->routeIs('panel') ? ' web--solo' : '' }}">
     @unless (request()->routeIs('panel'))

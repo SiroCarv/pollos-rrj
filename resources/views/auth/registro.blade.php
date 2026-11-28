@@ -14,6 +14,7 @@
         @csrf
 
         <div class="login-head">
+            <img class="login-logo" src="{{ dibujo('pedido') }}" alt="">
             <h1>Crear <span>usuario</span></h1>
         </div>
         <p class="lema">La propietaria aprobará tu acceso</p>
@@ -26,6 +27,12 @@
         <label class="field"><span>Usuario</span>
             <input name="usuario" type="text" maxlength="50" required autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ old('usuario') }}">
             @error('usuario')<p class="err-campo" role="alert">{{ $message }}</p>@enderror
+        </label>
+
+        <label class="field"><span>Correo</span>
+            <input name="email" type="email" maxlength="100" required autocomplete="email" autocapitalize="none" spellcheck="false" value="{{ old('email') }}">
+            <small class="nota">Solo se usa si olvidas tu contraseña.</small>
+            @error('email')<p class="err-campo" role="alert">{{ $message }}</p>@enderror
         </label>
 
         <label class="field"><span>Contraseña</span>

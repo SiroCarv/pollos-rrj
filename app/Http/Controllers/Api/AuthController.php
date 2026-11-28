@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\TokenAcceso;
 use App\Models\Usuario;
+use App\Services\Recuperacion;
 use App\Services\RegistroUsuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,31 @@ class AuthController extends Controller
         return response()->json(['message' => 'Solicitud enviada. La propietaria la revisará y le avisará cuando su acceso esté listo.'], 201);
     }
 
+    /** "Olvidé mi contraseña" desde la app (M27): solicitud a la propietaria (M28) o enlace por correo (M30). */
+    public function recuperar(Request $request, Recuperacion $recuperacion): JsonResponse
+    {
+        $datos = $request->validate(['usuario' => ['required', 'string', 'max:50']], ['usuario.required' => 'Escriba su usuario.']);
+
+        return response()->json($recuperacion->pedir($datos['usuario']));
+    }
+
+    /** Cambio obligatorio de la contraseña temporal (M29). */
+    public function cambiarClave(Request $request, Recuperacion $recuperacion): JsonResponse
+    {
+        $usuario = $request->user();
+        if (! $usuario->debe_cambiar_password) {
+            return response()->json(['message' => 'No tiene una contraseña temporal por cambiar.'], 422);
+        }
+
+        $datos = $request->validate(
+            ['password_actual' => ['required', 'string', 'max:255'], 'password' => Recuperacion::reglasClave()],
+            Recuperacion::mensajesClave(),
+        );
+        $recuperacion->cambiarTemporal($usuario, $datos['password_actual'], $datos['password'], token: $request->attributes->get('token_acceso'));
+
+        return response()->json($this->usuario($usuario));
+    }
+
     public function yo(Request $request): JsonResponse
     {
         return response()->json($this->usuario($request->user()));
@@ -95,6 +121,7 @@ class AuthController extends Controller
             'nombre_completo' => $u->nombre_completo,
             'usuario'         => $u->usuario,
             'roles'           => $u->roles()->orderBy('rol.id')->pluck('nombre')->values(),
+            'debe_cambiar_password' => (bool) $u->debe_cambiar_password,
         ];
     }
 }

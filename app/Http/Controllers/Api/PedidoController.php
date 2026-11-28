@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PedidoResource;
+use App\Models\ArqueoCaja;
+use App\Models\BilleteRecibido;
 use App\Models\DetallePedido;
 use App\Models\Pedido;
 use App\Models\Producto;
+use App\Services\Caja;
 use App\Services\CalculadoraPedido;
 use App\Services\Jornada;
 use Illuminate\Http\JsonResponse;
@@ -34,58 +37,136 @@ class PedidoController extends Controller
         return response()->json($this->calculoJson($this->calculadora->calcular($datos)) + ['fecha_trabajo' => Jornada::fechaTrabajo()->toDateString()]);
     }
 
-    /** Registra y cobra el pedido (M11 a M13). Queda en estado "pendiente" y entra a la cola de cocina. */
+    /**
+     * Registra y cobra el pedido (M11, M12 y M33). Queda en estado "pendiente" y entra a la cola de cocina.
+     * Sin una caja abierta no se registra ninguna venta (SCRUM-41).
+     */
     public function guardar(Request $request): JsonResponse
     {
+        if (! ArqueoCaja::abierta()) {
+            return $this->cajaCerrada();
+        }
+
         $datos = $request->validate($this->reglas(true), $this->mensajes());
         $this->revisarProductos($datos);
 
         $calculo = $this->calculadora->calcular($datos);
-        $total = $calculo['total'];
-        $efectivo = $datos['metodo_pago'] === 'efectivo';
+        $billetes = $datos['metodo_pago'] === 'efectivo' ? $this->billetes($datos) : [];
+        $cobro = $this->cobro($datos, (float) $calculo['total'], $billetes);
 
-        if ($efectivo && (float) $datos['monto_recibido'] < $total) {
-            throw ValidationException::withMessages(['monto_recibido' => 'El billete no alcanza para cubrir el total de Bs ' . dinero($total) . '.']);
-        }
-
-        $ahora = now();
-        $pedido = DB::transaction(function () use ($datos, $calculo, $ahora, $efectivo, $total, $request) {
-            $pedido = Pedido::create([
-                'usuario_id'        => $request->user()->id,
-                'cliente_nombre'    => $datos['cliente_nombre'] ?? null,
-                'cliente_telefono'  => $datos['cliente_telefono'] ?? null,
-                'tipo_pedido'       => $datos['tipo_pedido'],
-                'tipo_entrega'      => $datos['tipo_entrega'],
-                'zona_delivery_id'  => $calculo['zona']?->id,
-                'hay_lluvia'        => $calculo['recargo'] > 0,
-                'costo_delivery'    => $calculo['costo_delivery'],
-                'pagado'            => true,
-                'metodo_pago'       => $datos['metodo_pago'],
-                'fecha_hora_pago'   => $ahora,
-                'monto_recibido'    => $efectivo ? $datos['monto_recibido'] : null,
-                'cambio'            => $efectivo ? (float) $datos['monto_recibido'] - $total : null,
-                'estado'            => 'pendiente',
-                'subtotal'          => $calculo['subtotal'],
-                'total'             => $total,
-                'fecha_trabajo'     => Jornada::fechaTrabajo($ahora)->toDateString(),
-                'fecha_hora_pedido' => $ahora,
-            ]);
-
-            foreach ($calculo['lineas'] as $l) {
-                DetallePedido::create([
-                    'pedido_id'       => $pedido->id,
-                    'producto_id'     => $l['producto_id'],
-                    'cantidad'        => $l['cantidad'],
-                    'pura_papa'       => $l['pura_papa'],
-                    'precio_unitario' => $l['precio_unitario'],
-                    'subtotal'        => $l['subtotal'],
-                ]);
+        // Con el candado la venta no puede colarse mientras otra persona está cerrando la caja.
+        $pedido = Caja::conCandado(function () use ($datos, $calculo, $cobro, $billetes, $request) {
+            $caja = ArqueoCaja::abierta();
+            if (! $caja) {
+                return null;
             }
 
-            return $pedido;
+            return DB::transaction(function () use ($datos, $calculo, $cobro, $billetes, $caja, $request) {
+                $ahora = now();
+                $pedido = Pedido::create($cobro + [
+                    'usuario_id'        => $request->user()->id,
+                    'arqueo_caja_id'    => $caja->id,
+                    'cliente_nombre'    => $datos['cliente_nombre'] ?? null,
+                    'cliente_telefono'  => $datos['cliente_telefono'] ?? null,
+                    'tipo_pedido'       => $datos['tipo_pedido'],
+                    'tipo_entrega'      => $datos['tipo_entrega'],
+                    'zona_delivery_id'  => $calculo['zona']?->id,
+                    'hay_lluvia'        => $calculo['recargo'] > 0,
+                    'costo_delivery'    => $calculo['costo_delivery'],
+                    'pagado'            => true,
+                    'fecha_hora_pago'   => $ahora,
+                    'estado'            => 'pendiente',
+                    'subtotal'          => $calculo['subtotal'],
+                    'total'             => $calculo['total'],
+                    'fecha_trabajo'     => $caja->fecha_trabajo->toDateString(),
+                    'fecha_hora_pedido' => $ahora,
+                ]);
+
+                foreach ($calculo['lineas'] as $l) {
+                    DetallePedido::create([
+                        'pedido_id'       => $pedido->id,
+                        'producto_id'     => $l['producto_id'],
+                        'cantidad'        => $l['cantidad'],
+                        'pura_papa'       => $l['pura_papa'],
+                        'puro_arroz'      => $l['puro_arroz'],
+                        'precio_unitario' => $l['precio_unitario'],
+                        'subtotal'        => $l['subtotal'],
+                    ]);
+                }
+
+                foreach ($billetes as $centavos => $cantidad) {
+                    BilleteRecibido::create(['pedido_id' => $pedido->id, 'denominacion' => $centavos / 100, 'cantidad' => $cantidad]);
+                }
+
+                return $pedido;
+            });
         });
 
-        return (new PedidoResource($pedido->load(['detalles.producto', 'zona'])))->response()->setStatusCode(201);
+        if (! $pedido) {
+            return $this->cajaCerrada();
+        }
+
+        return (new PedidoResource($pedido->load(['detalles.producto', 'zona', 'billetes'])))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Montos del cobro según el método. El sistema no procesa dinero: solo registra cuánto fue en efectivo y cuánto por QR.
+     */
+    private function cobro(array $datos, float $total, array $billetes): array
+    {
+        $metodo = $datos['metodo_pago'];
+
+        if ($metodo === 'efectivo') {
+            // Lo recibido sale de los billetes y monedas marcados (en centavos, para no tener errores de redondeo).
+            $centavos = 0;
+            foreach ($billetes as $denominacion => $cantidad) {
+                $centavos += $denominacion * $cantidad;
+            }
+            $faltan = (int) round($total * 100) - $centavos;
+            if ($faltan > 0) {
+                throw ValidationException::withMessages(['billetes' => 'No alcanza: faltan Bs ' . dinero($faltan / 100) . ' para cubrir el total de Bs ' . dinero($total) . '.']);
+            }
+            $recibido = $centavos / 100;
+
+            return ['metodo_pago' => $metodo, 'monto_efectivo' => $total, 'monto_qr' => 0, 'monto_recibido' => $recibido, 'cambio' => round($recibido - $total, 2)];
+        }
+
+        if ($metodo === 'qr') {
+            return ['metodo_pago' => $metodo, 'monto_efectivo' => 0, 'monto_qr' => $total, 'monto_recibido' => null, 'cambio' => null];
+        }
+
+        // Mixto (SCRUM-42): se escribe solo el efectivo y el resto va por QR.
+        $efectivo = round((float) $datos['monto_efectivo'], 2);
+        if ($efectivo <= 0 || $efectivo >= $total) {
+            throw ValidationException::withMessages([
+                'monto_efectivo' => 'En un pago mixto el efectivo debe ser mayor que Bs 0 y menor que el total (Bs ' . dinero($total) . ').',
+            ]);
+        }
+
+        return ['metodo_pago' => $metodo, 'monto_efectivo' => $efectivo, 'monto_qr' => round($total - $efectivo, 2), 'monto_recibido' => null, 'cambio' => null];
+    }
+
+    /** {"5000": 1, "2000": 2} -> [5000 => 1, 2000 => 2], sin las denominaciones en cero. */
+    private function billetes(array $datos): array
+    {
+        $marcados = [];
+        foreach (Caja::DENOMINACIONES as $d) {
+            $cantidad = (int) ($datos['billetes'][$d] ?? 0);
+            if ($cantidad > 0) {
+                $marcados[$d] = $cantidad;
+            }
+        }
+
+        if (! $marcados) {
+            throw ValidationException::withMessages(['billetes' => 'Marque los billetes y monedas que entrega el cliente.']);
+        }
+
+        return $marcados;
+    }
+
+    private function cajaCerrada(): JsonResponse
+    {
+        return response()->json(['message' => 'Caja cerrada: abra la caja antes de registrar una venta.', 'codigo' => 'caja_cerrada'], 409);
     }
 
     /** Pedidos de la jornada (M14), con filtro opcional por estado. */
@@ -104,7 +185,7 @@ class PedidoController extends Controller
     /** Detalle (M15). Lo usan la cajera y también cocina. */
     public function mostrar(Pedido $pedido): PedidoResource
     {
-        return new PedidoResource($pedido->load(['detalles.producto', 'zona']));
+        return new PedidoResource($pedido->load(['detalles.producto', 'zona', 'billetes']));
     }
 
     /** La cajera entrega al cliente o al motoquero: solo si cocina ya lo marcó listo. */
@@ -116,7 +197,7 @@ class PedidoController extends Controller
 
         $pedido->update(['estado' => 'entregado', 'fecha_hora_entregado' => now()]);
 
-        return (new PedidoResource($pedido->load(['detalles.producto', 'zona'])))->response();
+        return (new PedidoResource($pedido->load(['detalles.producto', 'zona', 'billetes'])))->response();
     }
 
     // ---------- Utilidades ----------
@@ -130,6 +211,7 @@ class PedidoController extends Controller
             'platos.*.producto_id'  => ['required', 'integer', $producto],
             'platos.*.cantidad'     => ['required', 'integer', 'min:1', 'max:50'],
             'platos.*.pura_papa'    => ['nullable', 'integer', 'min:0', 'max:50'],
+            'platos.*.puro_arroz'   => ['nullable', 'integer', 'min:0', 'max:50'],
             'extras'                => ['nullable', 'array'],
             'extras.*.producto_id'  => ['required', 'integer', $producto],
             'extras.*.cantidad'     => ['required', 'integer', 'min:1', 'max:20'],
@@ -140,8 +222,11 @@ class PedidoController extends Controller
             // Flujo alterno de CU-10: delivery sin barrio no continúa.
             'zona_id'               => ['nullable', 'required_if:tipo_entrega,delivery', Rule::exists('zona_delivery', 'id')->where('activo', true)->whereNull('deleted_at')],
             'lluvia'                => ['nullable', 'boolean'],
-            'metodo_pago'           => $cobro ? ['required', Rule::in(['efectivo', 'qr'])] : ['prohibited'],
-            'monto_recibido'        => $cobro ? ['nullable', 'required_if:metodo_pago,efectivo', 'numeric', 'min:0', 'max:100000'] : ['prohibited'],
+            'metodo_pago'           => $cobro ? ['required', Rule::in(array_keys(Pedido::METODOS))] : ['prohibited'],
+            // SCRUM-48: en efectivo se marca la cantidad de cada billete o moneda, con la denominación en centavos.
+            'billetes'              => $cobro ? ['nullable', 'required_if:metodo_pago,efectivo', 'array:' . implode(',', Caja::DENOMINACIONES)] : ['prohibited'],
+            'billetes.*'            => ['nullable', 'integer', 'min:0', 'max:100'],
+            'monto_efectivo'        => $cobro ? ['nullable', 'required_if:metodo_pago,mixto', 'numeric', 'min:0', 'max:100000'] : ['prohibited'],
         ];
     }
 
@@ -154,11 +239,16 @@ class PedidoController extends Controller
             'tipo_entrega.required'       => 'Elija el tipo de entrega.',
             'zona_id.required_if'         => 'El pedido es delivery. Elija el barrio para calcular la tarifa de la moto antes de continuar.',
             'metodo_pago.required'        => 'Elija cómo paga el cliente.',
-            'monto_recibido.required_if'  => 'Indique el billete que entrega el cliente.',
+            'billetes.required_if'        => 'Marque los billetes y monedas que entrega el cliente.',
+            'billetes.array'              => 'Hay un billete o moneda que no existe.',
+            'billetes.*.integer'          => 'Las cantidades deben ser números enteros.',
+            'billetes.*.min'              => 'Las cantidades no pueden ser negativas.',
+            'billetes.*.max'              => 'La cantidad de billetes es demasiado grande.',
+            'monto_efectivo.required_if'  => 'Indique cuánto entrega el cliente en efectivo.',
         ];
     }
 
-    /** Los platos deben ser Pollo/Hamburguesa/Salchipapa y los extras de la categoría Extra (sin la pura papa suelta). */
+    /** Los platos deben ser Pollo/Hamburguesa/Salchipapa y los extras de la categoría Extra (sin los recargos sueltos). */
     private function revisarProductos(array $datos): void
     {
         $categorias = Producto::with('categoria')->get()->keyBy('id');
@@ -171,7 +261,7 @@ class PedidoController extends Controller
         }
         foreach ($datos['extras'] ?? [] as $i => $e) {
             $p = $categorias[$e['producto_id']];
-            if ($p->categoria->nombre !== 'Extra' || $p->nombre === CalculadoraPedido::PURA_PAPA) {
+            if ($p->categoria->nombre !== 'Extra' || in_array($p->nombre, CalculadoraPedido::RECARGOS, true)) {
                 $errores["extras.$i.producto_id"] = 'Ese producto no es un extra.';
             }
         }

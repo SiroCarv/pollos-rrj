@@ -29,19 +29,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import bo.pollosrrj.app.R
 import bo.pollosrrj.app.data.PedidoDto
 import bo.pollosrrj.app.data.Sesion
+import bo.pollosrrj.app.ui.Amarillo
+import bo.pollosrrj.app.ui.AmarilloTinta
 import bo.pollosrrj.app.ui.Borde
 import bo.pollosrrj.app.ui.Cargando
 import bo.pollosrrj.app.ui.CocinaViewModel
 import bo.pollosrrj.app.ui.Cuerpo
 import bo.pollosrrj.app.ui.Desplegable
-import bo.pollosrrj.app.ui.Durazno
+import bo.pollosrrj.app.ui.Dibujo
+import bo.pollosrrj.app.ui.Ilustrado
 import bo.pollosrrj.app.ui.DetalleViewModel
 import bo.pollosrrj.app.ui.FilaValor
 import bo.pollosrrj.app.ui.MensajeError
-import bo.pollosrrj.app.ui.Naranja
-import bo.pollosrrj.app.ui.NaranjaOsc
+import bo.pollosrrj.app.ui.Papel
+import bo.pollosrrj.app.ui.Tinta
 import bo.pollosrrj.app.ui.Pantalla
 import bo.pollosrrj.app.ui.PedidosViewModel
 import bo.pollosrrj.app.ui.TarjetaBorde
@@ -90,15 +94,20 @@ fun PedidosDiaPantalla(vm: PedidosViewModel, onAtras: () -> Unit, onDetalle: (In
             Desplegable("Estado: $actual", estados) { vm.filtrar(it) }
             MensajeError(vm.error) { vm.cargar() }
             if (vm.cargando && vm.pedidos.isEmpty()) Cargando()
-            if (!vm.cargando && vm.pedidos.isEmpty() && vm.error == null) Text("No hay pedidos en esta jornada.")
+            if (!vm.cargando && vm.pedidos.isEmpty() && vm.error == null) Ilustrado(R.drawable.ilu_pedido, "No hay pedidos en esta jornada.")
             vm.pedidos.forEach { p ->
                 TarjetaClic(p.estado, { onDetalle(p.id) }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("N° ${p.id}", fontWeight = FontWeight.Bold)
                         Text(bs(p.total), fontWeight = FontWeight.Bold)
                     }
-                    Text("${p.canalTexto} · ${p.entregaTexto}")
-                    Text("Estado: ${p.estadoTexto}")
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("${p.canalTexto} · ${p.entregaTexto}")
+                            Text("Estado: ${p.estadoTexto}")
+                        }
+                        if (p.tipoEntrega == "delivery") Dibujo(R.drawable.ilu_moto, 40.dp)
+                    }
                 }
             }
             Boton(onClick = onNuevo, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Nuevo pedido") }
@@ -145,7 +154,22 @@ private fun DetalleCaja(vm: DetalleViewModel, p: PedidoDto, sesion: Sesion) {
         FilaValor(if (p.hayLluvia) "Tarifa de moto + lluvia" else "Tarifa de moto", bs(p.costoDelivery))
     }
     HorizontalDivider()
-    FilaValor("Total (${if (p.metodoPago == "qr") "QR" else "efectivo"})", bs(p.total), negrita = true)
+    val metodo = when (p.metodoPago) {
+        "qr" -> "QR"
+        "mixto" -> "mixto"
+        else -> "efectivo"
+    }
+    FilaValor("Total ($metodo)", bs(p.total), negrita = true)
+    // SCRUM-48: con qué billetes y monedas pagó y cuánto cambio recibió.
+    textoBilletes(p)?.let { billetes ->
+        FilaValor("Recibido", bs(p.montoRecibido ?: 0.0))
+        Text(billetes, style = MaterialTheme.typography.bodySmall)
+        FilaValor("Cambio", bs(p.cambio ?: 0.0))
+    }
+    if (p.metodoPago == "mixto") {
+        FilaValor("En efectivo", bs(p.montoEfectivo ?: 0.0))
+        FilaValor("Por QR", bs(p.montoQr ?: 0.0))
+    }
     MensajeError(vm.error)
 
     if (sesion.tieneRol("Cajera", "Propietaria") && p.estado in listOf("pendiente", "en_preparacion", "listo")) {
@@ -168,8 +192,8 @@ private fun BarraEstados(estado: String) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(if (activo) Durazno else Color.White)
-                    .border(1.dp, if (activo) Naranja else Borde)
+                    .background(if (activo) Amarillo else Papel)
+                    .border(1.dp, if (activo) Tinta else Borde)
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -177,7 +201,7 @@ private fun BarraEstados(estado: String) {
                     texto,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    color = if (activo) NaranjaOsc else MaterialTheme.colorScheme.onBackground,
+                    color = if (activo) AmarilloTinta else MaterialTheme.colorScheme.onBackground,
                     fontWeight = if (activo) FontWeight.Bold else null,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -236,14 +260,17 @@ fun CocinaPantalla(vm: CocinaViewModel, onAtras: () -> Unit, onDetalle: (Int) ->
         Cuerpo(pad) {
             MensajeError(vm.error) { vm.cargar() }
             if (vm.cargando && vm.cola.isEmpty()) Cargando()
-            if (!vm.cargando && vm.cola.isEmpty() && vm.error == null) Text("No hay pedidos pendientes. ¡Todo al día!")
+            if (!vm.cargando && vm.cola.isEmpty() && vm.error == null) Ilustrado(R.drawable.ilu_olla, "No hay pedidos pendientes. ¡Todo al día!", 120.dp)
             vm.cola.forEach { p ->
                 TarjetaClic(p.estado, { onDetalle(p.id) }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("N° ${p.id}", fontWeight = FontWeight.Bold)
                         Text("${horaCorta(p.horaPedido)} · ${haceTexto(p.minutosEspera ?: 0)}", style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(if (p.tipoEntrega == "delivery") "Delivery · ${p.canalTexto}" else p.entregaTexto)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (p.tipoEntrega == "delivery") Dibujo(R.drawable.ilu_moto, 32.dp)
+                        Text(if (p.tipoEntrega == "delivery") "Delivery · ${p.canalTexto}" else p.entregaTexto)
+                    }
                     Text(p.detalles?.joinToString(", ") { if (it.cantidad > 1) "${it.cantidad} ${it.nombre}" else it.nombre } ?: "")
                     Text("Estado: ${p.estadoTexto}", fontWeight = FontWeight.Bold)
                 }

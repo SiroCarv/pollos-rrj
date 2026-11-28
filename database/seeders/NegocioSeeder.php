@@ -19,22 +19,24 @@ class NegocioSeeder extends Seeder
             $cat[$nombre] = CategoriaProducto::firstOrCreate(['nombre' => $nombre]);
         }
 
+        // [categoría, nombre, precio, imagen (nombre del dibujo en la app)]
         $menu = [
-            ['Pollo', 'Pollo económico pierna', 18],
-            ['Pollo', 'Pollo económico ala', 18],
-            ['Pollo', 'Pollo económico contra', 18],
-            ['Pollo', 'Pollo económico pecho', 20],
-            ['Hamburguesa', 'Hamburguesa', 17],
-            ['Salchipapa', 'Salchipapa', 16],
-            ['Extra', 'Pura papa (recargo)', 1],
-            ['Extra', 'Porción de papa', 7],
-            ['Extra', 'Porción de arroz', 4],
-            ['Extra', 'Salsa extra', 3],
+            ['Pollo', 'Pollo económico pierna', 18, 'pierna'],
+            ['Pollo', 'Pollo económico ala', 18, 'ala'],
+            ['Pollo', 'Pollo económico contra', 18, 'contra'],
+            ['Pollo', 'Pollo económico pecho', 20, 'pecho'],
+            ['Hamburguesa', 'Hamburguesa', 17, 'hamburguesa'],
+            ['Salchipapa', 'Salchipapa', 16, 'salchipapa'],
+            ['Extra', 'Pura papa (recargo)', 1, null],
+            ['Extra', 'Puro arroz (recargo)', 1, null],
+            ['Extra', 'Porción de papa', 7, 'papas'],
+            ['Extra', 'Porción de arroz', 4, 'arroz'],
+            ['Extra', 'Salsa extra', 3, 'salsa'],
         ];
-        foreach ($menu as [$categoria, $nombre, $precio]) {
+        foreach ($menu as [$categoria, $nombre, $precio, $imagen]) {
             Producto::updateOrCreate(
                 ['nombre' => $nombre],
-                ['categoria_id' => $cat[$categoria]->id, 'precio' => $precio, 'disponible' => true]
+                ['categoria_id' => $cat[$categoria]->id, 'precio' => $precio, 'disponible' => true, 'imagen' => $imagen]
             );
         }
 
