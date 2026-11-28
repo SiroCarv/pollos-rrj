@@ -203,7 +203,7 @@ Mientras `MAIL_MAILER=log`, el correo no se envía: queda escrito en `storage/lo
 3. `php artisan config:clear`
 4. Si la cuenta de la propietaria ya estaba creada sin correo, entra como propietaria a **Usuarios y roles → Mi correo para recuperar la contraseña** y regístralo.
 
-El enlace se arma con `APP_URL`. Con `http://pollosrrj.test` solo abre en la computadora; desde el celular funcionará cuando el sistema esté publicado en el dominio propio con HTTPS.
+El enlace se arma con `APP_URL`. Con `http://pollosrrj.test` solo abre en la computadora; desde el celular funcionará cuando el sistema esté publicado en el servidor privado y `APP_URL` tenga su dirección (`https://IP-del-servidor`).
 
 ### Dibujos y fotos
 
