@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Producto extends Model
 {
+    use SoftDeletes;       // "Eliminar" lo saca del menú sin borrarlo de los pedidos anteriores
+
     protected $table = 'producto';
 
     public $timestamps = false;

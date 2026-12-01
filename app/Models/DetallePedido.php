@@ -17,7 +17,8 @@ class DetallePedido extends Model
 
     public function producto(): BelongsTo
     {
-        return $this->belongsTo(Producto::class, 'producto_id');
+        // Un ítem eliminado del menú sigue apareciendo en los pedidos que lo vendieron.
+        return $this->belongsTo(Producto::class, 'producto_id')->withTrashed();
     }
 
     public function pedido(): BelongsTo

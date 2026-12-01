@@ -131,7 +131,7 @@ class CajaTest extends TestCase
     {
         $this->abrirCaja();
         $this->apiComo('caja1');
-        foreach ([0, 57, 80] as $efectivo) {
+        foreach ([0, 57, 80, 20.35, 20.2] as $efectivo) {
             $this->postJson('/api/pedidos', $this->pedidoDe57(['metodo_pago' => 'mixto', 'monto_efectivo' => $efectivo]))
                 ->assertStatus(422)->assertJsonValidationErrors('monto_efectivo');
         }
@@ -172,9 +172,9 @@ class CajaTest extends TestCase
         $this->pedidoDelMockup(['metodo_pago' => 'qr']);   // 67 por QR
 
         // Esperado en efectivo 200 + 58 = 258; se cuentan 250 (faltan 8). En la cuenta hay 70 de QR (sobran 3).
-        $r = $this->postJson('/api/caja/cerrar', ['conteo' => [20000 => 1, 5000 => 1], 'qr_en_cuenta' => 70])->assertOk();
+        $r = $this->apiComo('admin')->postJson('/api/caja/cerrar', ['conteo' => [20000 => 1, 5000 => 1], 'qr_en_cuenta' => 70, 'observaciones' => 'Faltan monedas'])->assertOk();
 
-        $r->assertJsonPath('cerrada', true)->assertJsonPath('cerrada_por', 'Cajera de Prueba')
+        $r->assertJsonPath('cerrada', true)->assertJsonPath('cerrada_por', 'José Sebastián Carvajal Aguilera')->assertJsonPath('observaciones', 'Faltan monedas')
             ->assertJsonPath('efectivo_esperado', 258)->assertJsonPath('efectivo_contado', 250)
             ->assertJsonPath('resultado_efectivo', 'faltante')->assertJsonPath('diferencia_efectivo', -8)
             ->assertJsonPath('resultado_qr', 'sobrante')->assertJsonPath('diferencia_qr', 3)
@@ -188,6 +188,44 @@ class CajaTest extends TestCase
         $this->assertEquals(10, $caja->conteos()->where('momento', 'cierre')->count());
         $this->assertNull(ArqueoCaja::abierta());
         $this->postJson('/api/pedidos', $this->cuerpoMockup())->assertStatus(409);
+    }
+
+    // ---------- Solo se cierra si cuadra (SCRUM-56) ----------
+
+    public function test_la_cajera_no_puede_cerrar_una_caja_que_no_cuadra(): void
+    {
+        $this->abrirCaja([20000 => 1]);
+        $this->apiComo('caja1');
+        $this->pedidoDelMockup(['metodo_pago' => 'qr']);   // 67 por QR
+
+        // Falta efectivo, sobra efectivo, falta QR y sobra QR: en ningún caso cierra, aunque escriba un motivo.
+        foreach ([[[10000 => 1], 67], [[20000 => 1, 50 => 1], 67], [[20000 => 1], 66.5], [[20000 => 1], 70]] as [$conteo, $qr]) {
+            $this->postJson('/api/caja/conteo', ['conteo' => $conteo, 'qr_en_cuenta' => $qr])->assertOk()
+                ->assertJsonPath('cuadra', false)->assertJsonPath('puede_cerrar_sin_cuadrar', false);
+            $this->postJson('/api/caja/cerrar', ['conteo' => $conteo, 'qr_en_cuenta' => $qr, 'observaciones' => 'x'])
+                ->assertStatus(422)->assertJsonValidationErrors('conteo');
+        }
+        $this->assertNotNull(ArqueoCaja::abierta());
+
+        $this->postJson('/api/caja/cerrar', ['conteo' => [20000 => 1], 'qr_en_cuenta' => 67])->assertOk()
+            ->assertJsonPath('cuadra', true)->assertJsonPath('cerrada', true);
+    }
+
+    public function test_la_propietaria_cierra_sin_cuadrar_solo_si_escribe_el_motivo(): void
+    {
+        $this->abrirCaja([20000 => 1]);
+        $this->apiComo('admin');
+        $datos = ['conteo' => [10000 => 1], 'qr_en_cuenta' => 0];
+
+        $this->postJson('/api/caja/conteo', $datos)->assertOk()->assertJsonPath('puede_cerrar_sin_cuadrar', true);
+        $this->postJson('/api/caja/cerrar', $datos)->assertStatus(422)->assertJsonValidationErrors('observaciones');
+        $this->postJson('/api/caja/cerrar', $datos + ['observaciones' => '   '])->assertStatus(422);
+        $this->assertNotNull(ArqueoCaja::abierta());
+
+        $id = $this->postJson('/api/caja/cerrar', $datos + ['observaciones' => 'Billete falso retirado'])->assertOk()->json('numero');
+
+        $this->assertEquals('Billete falso retirado', ArqueoCaja::find($id)->observaciones);
+        $this->get("/api/caja/{$id}/arqueo")->assertOk()->assertSee('Motivo del cierre sin cuadrar')->assertSee('Billete falso retirado');
     }
 
     public function test_el_cierre_pide_el_total_qr_y_una_caja_abierta(): void
@@ -204,9 +242,9 @@ class CajaTest extends TestCase
     {
         $this->abrirCaja();
         $this->apiComo('caja1')->pedidoDelMockup();
-        $id = $this->postJson('/api/caja/cerrar', ['conteo' => [20000 => 1, 5000 => 1], 'qr_en_cuenta' => 0])->assertOk()->json('numero');
+        $id = $this->apiComo('admin')->postJson('/api/caja/cerrar', ['conteo' => [20000 => 1, 5000 => 1], 'qr_en_cuenta' => 0, 'observaciones' => 'Prueba'])->assertOk()->json('numero');
 
-        $this->get("/api/caja/{$id}/arqueo")->assertOk()
+        $this->apiComo('caja1')->get("/api/caja/{$id}/arqueo")->assertOk()
             ->assertSee('Arqueo de la caja N° ' . $id)->assertSee('Cajera de Prueba')->assertSee('Total recaudado')
             ->assertSee('Cuadre de efectivo')->assertSee('Faltante Bs 8')->assertSee('Bs 0,50');
     }

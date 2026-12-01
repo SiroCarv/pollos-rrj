@@ -26,7 +26,7 @@ import bo.pollosrrj.app.ui.RegistroViewModel
 import bo.pollosrrj.app.ui.Segmentos
 
 /**
- * M26 y M28: "Crear usuario". Cualquier persona puede pedir una cuenta de Cajera o Cocina;
+ * M26 y M28: "Crear usuario". Cualquier persona puede pedir una cuenta de Cajera, Cocina o un rol creado;
  * la cuenta queda pendiente y solo entra cuando la propietaria la aprueba desde el panel web.
  */
 @Composable
@@ -85,7 +85,8 @@ fun RegistroPantalla(vm: RegistroViewModel, onVolver: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text("Rol solicitado", fontWeight = FontWeight.Bold)
-                Segmentos(listOf("Cajera" to "Cajera", "Cocina" to "Cocina"), vm.rol) { vm.rol = it }
+                // De a tres por fila: la propietaria puede crear más roles (SCRUM-49).
+                vm.roles.chunked(3).forEach { fila -> Segmentos(fila.map { it to it }, vm.rol) { vm.rol = it } }
                 Text(
                     "La propietaria revisará su solicitud antes de activar la cuenta.",
                     style = MaterialTheme.typography.bodySmall,

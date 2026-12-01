@@ -66,6 +66,9 @@ class LoginViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel(
 // ---------------------------------------------------------------------------------------------
 class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewModel() {
     private val servidor = sesion.baseUrl
+    /** Roles que se pueden pedir. Hasta que llegan los del servidor se ofrecen los dos base. */
+    var roles by mutableStateOf(listOf("Cajera", "Cocina"))
+        private set
     var nombre by mutableStateOf("")
     var usuario by mutableStateOf("")
     var correo by mutableStateOf("")
@@ -78,6 +81,16 @@ class RegistroViewModel(private val repo: Repositorio, sesion: Sesion) : ViewMod
         private set
     var enviado by mutableStateOf(false)
         private set
+
+    init {
+        viewModelScope.launch {
+            val r = repo.rolesRegistro(servidor)
+            if (r is Resultado.Ok && r.dato.roles.isNotEmpty()) {
+                roles = r.dato.roles
+                if (rol !in roles) rol = roles.first()
+            }
+        }
+    }
 
     fun enviar() {
         error = when {
@@ -167,7 +180,8 @@ class InicioViewModel(repo: Repositorio) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            // /menu solo lo pueden usar cajera y propietaria; para cocina queda la fecha calculada en el teléfono.
+            repo.actualizarUsuario()
+            // /menu necesita el módulo de pedidos; sin él queda la fecha calculada en el teléfono.
             val r = repo.menu()
             if (r is Resultado.Ok) fecha = r.dato.fechaTrabajo
         }
@@ -246,7 +260,7 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
     val totalExtrasLocal: Double
         get() {
             val m = menu ?: return 0.0
-            val recargos = m.recargoPuraPapa * puraPapa.values.sum() + m.recargoPuroArroz * puroArroz.values.sum()
+            val recargos = (m.recargoPuraPapa ?: 0.0) * puraPapa.values.sum() + (m.recargoPuroArroz ?: 0.0) * puroArroz.values.sum()
             return recargos + m.extras.sumOf { it.precio * (extras[it.id] ?: 0) }
         }
 
@@ -267,6 +281,9 @@ class PedidoViewModel(private val repo: Repositorio) : ViewModel() {
             when (val r = repo.menu()) {
                 is Resultado.Ok -> {
                     menu = r.dato
+                    // Si se eliminó un recargo mientras se armaba el pedido, se quita lo que se había marcado.
+                    if (r.dato.recargoPuraPapa == null) puraPapa.clear()
+                    if (r.dato.recargoPuroArroz == null) puroArroz.clear()
                     cajaCerrada = r.dato.cajaAbierta == false
                 }
                 is Resultado.Error -> if (menu == null) error = r.mensaje
@@ -388,6 +405,9 @@ class PedidosViewModel(private val repo: Repositorio) : ViewModel() {
         private set
     var filtro by mutableStateOf<String?>(null)
         private set
+    /** Pedidos que cocina ya marcó como listos, para el aviso de caja; no depende del filtro. */
+    var listos by mutableStateOf<List<Int>>(emptyList())
+        private set
     var cargando by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -401,11 +421,13 @@ class PedidosViewModel(private val repo: Repositorio) : ViewModel() {
     fun cargar() {
         cargando = true
         viewModelScope.launch {
-            when (val r = repo.pedidos(filtro)) {
+            // Se piden todos y se filtra aquí, para saber siempre cuáles están listos.
+            when (val r = repo.pedidos(null)) {
                 is Resultado.Ok -> {
                     fecha = r.dato.fechaTrabajo
+                    listos = r.dato.pedidos.filter { it.estado == "listo" }.map { it.id }.sorted()
                     pedidos.clear()
-                    pedidos.addAll(r.dato.pedidos)
+                    pedidos.addAll(r.dato.pedidos.filter { filtro == null || it.estado == filtro })
                     error = null
                 }
                 is Resultado.Error -> error = r.mensaje
@@ -457,6 +479,26 @@ class DetalleViewModel(private val repo: Repositorio, private val id: Int) : Vie
     }
 
     fun entregar() = accion { repo.entregar(id) }
+
+    /** SCRUM-36 y 46. Si cocina ya lo inició, el servidor lo rechaza y se vuelve a cargar su estado. */
+    fun anular() {
+        if (cargando) return
+        cargando = true
+        viewModelScope.launch {
+            when (val r = repo.anular(id)) {
+                is Resultado.Ok -> {
+                    pedido = r.dato
+                    error = null
+                }
+                is Resultado.Error -> {
+                    val actual = repo.pedido(id)
+                    if (actual is Resultado.Ok) pedido = actual.dato
+                    error = r.mensaje
+                }
+            }
+            cargando = false
+        }
+    }
     fun iniciar() = accion { repo.iniciar(id) }
     fun listo() = accion { repo.listo(id) }
 }
@@ -466,6 +508,9 @@ class DetalleViewModel(private val repo: Repositorio, private val id: Int) : Vie
 // ---------------------------------------------------------------------------------------------
 class CocinaViewModel(private val repo: Repositorio) : ViewModel() {
     val cola = mutableStateListOf<PedidoDto>()
+    /** Minutos de espera si el arroz está agotado; null si hay arroz. */
+    var esperaArroz by mutableStateOf<Int?>(null)
+        private set
     var cargando by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -478,7 +523,65 @@ class CocinaViewModel(private val repo: Repositorio) : ViewModel() {
                 is Resultado.Ok -> {
                     cola.clear()
                     cola.addAll(r.dato.pedidos)
+                    esperaArroz = if (r.dato.arrozAgotado) r.dato.esperaMin else null
                     error = null
+                }
+                is Resultado.Error -> error = r.mensaje
+            }
+            cargando = false
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Arroz agotado (M21, SCRUM-34)
+// ---------------------------------------------------------------------------------------------
+class ArrozViewModel(private val repo: Repositorio) : ViewModel() {
+    var agotado by mutableStateOf(false)
+        private set
+    /** Verdadero cuando ya se conoce lo que dice el servidor: antes no se puede guardar. */
+    var listo by mutableStateOf(false)
+        private set
+    var cargando by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var guardado by mutableStateOf(false)
+        private set
+
+    init {
+        cargar()
+    }
+
+    fun cargar() {
+        cargando = true
+        error = null
+        viewModelScope.launch {
+            when (val r = repo.arroz()) {
+                is Resultado.Ok -> {
+                    agotado = r.dato.arrozAgotado
+                    listo = true
+                }
+                is Resultado.Error -> error = r.mensaje
+            }
+            cargando = false
+        }
+    }
+
+    fun marcar(valor: Boolean) {
+        agotado = valor
+        guardado = false
+    }
+
+    fun guardar() {
+        if (cargando) return
+        cargando = true
+        error = null
+        viewModelScope.launch {
+            when (val r = repo.marcarArroz(agotado)) {
+                is Resultado.Ok -> {
+                    agotado = r.dato.arrozAgotado
+                    guardado = true
                 }
                 is Resultado.Error -> error = r.mensaje
             }
@@ -503,6 +606,8 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
         private set
     val conteo = mutableStateMapOf<Int, Int>()          // denominación en centavos -> cantidad
     var qrCuenta by mutableStateOf("")
+    /** Motivo que escribe la propietaria para cerrar una caja que no cuadra. */
+    var motivo by mutableStateOf("")
     var cargando by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
@@ -562,6 +667,7 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
     fun empezarCierre() {
         conteo.clear()
         qrCuenta = ""
+        motivo = ""
         resultado = null
         error = null
         contando = true
@@ -583,7 +689,7 @@ class CajaViewModel(private val repo: Repositorio) : ViewModel() {
     }
 
     private fun datosCierre(): CierreRequest? =
-        montoQr?.let { CierreRequest(conteoCompleto(), it, numero = estado?.numero) }
+        montoQr?.let { CierreRequest(conteoCompleto(), it, numero = estado?.numero, observaciones = motivo.trim().ifEmpty { null }) }
 
     /** Compara lo contado y el QR de la cuenta con lo que registró el sistema (M24). */
     fun calcular() {

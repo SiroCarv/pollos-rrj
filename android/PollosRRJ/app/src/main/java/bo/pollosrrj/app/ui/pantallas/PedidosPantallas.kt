@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import bo.pollosrrj.app.ui.Boton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import bo.pollosrrj.app.ui.BotonClaro
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +36,8 @@ import bo.pollosrrj.app.data.PedidoDto
 import bo.pollosrrj.app.data.Sesion
 import bo.pollosrrj.app.ui.Amarillo
 import bo.pollosrrj.app.ui.AmarilloTinta
+import bo.pollosrrj.app.ui.Banner
+import bo.pollosrrj.app.ui.Banner
 import bo.pollosrrj.app.ui.Borde
 import bo.pollosrrj.app.ui.Cargando
 import bo.pollosrrj.app.ui.CocinaViewModel
@@ -86,11 +90,20 @@ fun PedidosDiaPantalla(vm: PedidosViewModel, onAtras: () -> Unit, onDetalle: (In
         "en_preparacion" to "En preparación",
         "listo" to "Listo",
         "entregado" to "Entregado",
+        "anulado" to "Anulado",
     )
     val actual = estados.firstOrNull { it.first == vm.filtro }?.second ?: "Todos"
 
     Pantalla("Pedidos del día", onAtras) { pad ->
         Cuerpo(pad) {
+            // Aviso de caja cuando cocina marca un pedido como listo (M14 y M20).
+            if (vm.listos.isNotEmpty()) {
+                Banner(
+                    R.drawable.ilu_listo,
+                    if (vm.listos.size == 1) "Pedido listo en cocina" else "Pedidos listos en cocina",
+                    vm.listos.joinToString(", ") { "N° $it" },
+                )
+            }
             Desplegable("Estado: $actual", estados) { vm.filtrar(it) }
             MensajeError(vm.error) { vm.cargar() }
             if (vm.cargando && vm.pedidos.isEmpty()) Cargando()
@@ -145,7 +158,12 @@ fun DetallePantalla(vm: DetalleViewModel, origen: String, sesion: Sesion, onAtra
 private fun DetalleCaja(vm: DetalleViewModel, p: PedidoDto, sesion: Sesion) {
     Text(listOfNotNull(p.canalTexto, p.entregaTexto, p.zona).joinToString(" · "))
     Text("Fecha de trabajo: ${fechaCorta(p.fechaTrabajo)}")
-    BarraEstados(p.estado)
+    if (p.estado == "anulado") {
+        Text("Pedido anulado: no suma en la caja", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+    } else {
+        BarraEstados(p.estado)
+    }
+    p.tiempoEsperaMin?.let { if (p.estado == "pendiente" || p.estado == "en_preparacion") Text("Espera estimada: $it min (arroz agotado)") }
     HorizontalDivider()
     p.detalles?.forEach { d ->
         FilaValor(if (d.cantidad > 1) "${d.cantidad} × ${d.nombre}" else d.nombre, bs(d.subtotal))
@@ -172,13 +190,54 @@ private fun DetalleCaja(vm: DetalleViewModel, p: PedidoDto, sesion: Sesion) {
     }
     MensajeError(vm.error)
 
-    if (sesion.tieneRol("Cajera", "Propietaria") && p.estado in listOf("pendiente", "en_preparacion", "listo")) {
+    if (sesion.tieneModulo("pedidos") && p.estado in listOf("pendiente", "en_preparacion", "listo")) {
         Boton(
             onClick = { vm.entregar() },
             enabled = p.estado == "listo" && !vm.cargando,
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) { Text("Marcar como entregado") }
         if (p.estado != "listo") Text("Se habilita cuando cocina lo marca listo", style = MaterialTheme.typography.bodySmall)
+        AnularPedido(vm, p)
+    }
+}
+
+/**
+ * SCRUM-36 y 46: solo se anula un pedido pendiente. Al anularlo se avisa cuánto devolver y por qué medio;
+ * desde que está en preparación se muestra el aviso de que ya no se anula.
+ */
+@Composable
+private fun AnularPedido(vm: DetalleViewModel, p: PedidoDto) {
+    var preguntando by remember { mutableStateOf(false) }
+
+    BotonClaro(onClick = { preguntando = true }, enabled = !vm.cargando, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Text("Anular pedido", color = MaterialTheme.colorScheme.error)
+    }
+    if (!preguntando) return
+
+    if (p.estado == "pendiente") {
+        val devolver = when (p.metodoPago) {
+            "qr" -> "${bs(p.total)} por QR"
+            "mixto" -> "${bs(p.montoEfectivo ?: 0.0)} en efectivo y ${bs(p.montoQr ?: 0.0)} por QR"
+            else -> "${bs(p.total)} en efectivo"
+        }
+        AlertDialog(
+            onDismissRequest = { preguntando = false },
+            title = { Text("¿Anular el pedido?") },
+            text = { Text("Se anulará el pedido N° ${p.id}. Devuelva $devolver al cliente. La venta ya no sumará en la caja.") },
+            confirmButton = {
+                TextButton(onClick = { preguntando = false; vm.anular() }) { Text("Sí, anular") }
+            },
+            dismissButton = { TextButton(onClick = { preguntando = false }) { Text("Cancelar") } },
+        )
+    } else {
+        val motivo = if (p.estado == "listo") "ya fue preparado: no se anula ni hay devolución."
+        else "ya está en preparación: desde este momento no se anula ni hay devolución."
+        AlertDialog(
+            onDismissRequest = { preguntando = false },
+            title = { Text("No se puede anular") },
+            text = { Text("El pedido N° ${p.id} $motivo") },
+            confirmButton = { TextButton(onClick = { preguntando = false }) { Text("Entendido") } },
+        )
     }
 }
 
@@ -226,7 +285,7 @@ private fun DetalleCocina(vm: DetalleViewModel, p: PedidoDto, sesion: Sesion, on
     Text("Estado: ${p.estadoTexto}", fontWeight = FontWeight.Bold)
     MensajeError(vm.error)
 
-    if (sesion.tieneRol("Cocina", "Propietaria")) {
+    if (sesion.tieneModulo("cocina")) {
         if (p.estado == "pendiente") {
             Boton(onClick = { vm.iniciar() }, enabled = !vm.cargando, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Iniciar preparación") }
         }
@@ -259,6 +318,7 @@ fun CocinaPantalla(vm: CocinaViewModel, onAtras: () -> Unit, onDetalle: (Int) ->
     ) { pad ->
         Cuerpo(pad) {
             MensajeError(vm.error) { vm.cargar() }
+            vm.esperaArroz?.let { Banner(R.drawable.ilu_arroz, "Arroz agotado · espera de $it min", "Aplica a los pedidos nuevos") }
             if (vm.cargando && vm.cola.isEmpty()) Cargando()
             if (!vm.cargando && vm.cola.isEmpty() && vm.error == null) Ilustrado(R.drawable.ilu_olla, "No hay pedidos pendientes. ¡Todo al día!", 120.dp)
             vm.cola.forEach { p ->

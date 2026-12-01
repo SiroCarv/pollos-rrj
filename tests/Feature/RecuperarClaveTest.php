@@ -181,6 +181,9 @@ class RecuperarClaveTest extends TestCase
 
         $this->post('/usuarios/mi-correo', ['email' => self::CORREO, 'password_actual' => self::CLAVE])->assertSessionHas('ok');
         $this->assertSame(self::CORREO, $this->usuario('admin')->email);
+
+        // Con el correo ya registrado, el formulario deja de mostrarse.
+        $this->actingAs($this->usuario('admin'))->get('/usuarios')->assertDontSee('Mi correo para recuperar la contraseña');
     }
 
     // ---------- Quien registró su correo ----------

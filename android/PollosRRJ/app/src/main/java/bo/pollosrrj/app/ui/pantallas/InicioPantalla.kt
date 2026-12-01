@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import bo.pollosrrj.app.R
@@ -20,7 +22,7 @@ import bo.pollosrrj.app.ui.Modulo
 import bo.pollosrrj.app.ui.Pantalla
 import bo.pollosrrj.app.ui.fechaCorta
 
-/** M02, M03 y M04: el inicio muestra solo las opciones que corresponden a los roles del usuario. */
+/** M02, M03 y M04: el inicio muestra solo las opciones que corresponden a los módulos del usuario. */
 @Composable
 fun InicioPantalla(
     sesion: Sesion,
@@ -28,24 +30,31 @@ fun InicioPantalla(
     onNuevoPedido: () -> Unit,
     onPedidos: () -> Unit,
     onCocina: () -> Unit,
+    onArroz: () -> Unit,
     onCaja: () -> Unit,
     onSalir: () -> Unit,
 ) {
-    val usuario = sesion.usuario
+    // Al observar el usuario, la pantalla se actualiza si la propietaria le cambió los roles.
+    val usuario by sesion.usuarioFlow.collectAsState()
     val nombre = usuario?.nombreCompleto?.trim()?.split(" ")?.firstOrNull() ?: ""
     val roles = usuario?.roles?.joinToString(", ") { it.lowercase() } ?: ""
-    val cajera = sesion.tieneRol("Cajera", "Propietaria")
-    val cocina = sesion.tieneRol("Cocina", "Propietaria")
+    val pedidos = sesion.tieneModulo("pedidos")
+    val cocina = sesion.tieneModulo("cocina")
+    val caja = sesion.tieneModulo("caja")
+    val soloWeb = sesion.tieneModulo("compras", "menu", "reportes")
     val propietaria = sesion.tieneRol("Propietaria")
 
-    // Los mosaicos se acomodan de a dos por fila según los roles.
+    // Los mosaicos se acomodan de a dos por fila según los módulos de sus roles (SCRUM-49).
     val modulos = buildList {
-        if (cajera) {
+        if (pedidos) {
             add(Opcion("Nuevo pedido", R.drawable.ilu_pollo, onNuevoPedido))
             add(Opcion("Pedidos del día", R.drawable.ilu_pedido, onPedidos))
         }
-        if (cocina) add(Opcion("Cola de cocina", R.drawable.ilu_olla, onCocina))
-        if (cajera) add(Opcion("Caja y arqueo", R.drawable.ilu_caja, onCaja))
+        if (cocina) {
+            add(Opcion("Cola de cocina", R.drawable.ilu_olla, onCocina))
+            add(Opcion("Arroz agotado", R.drawable.ilu_arroz, onArroz))
+        }
+        if (caja) add(Opcion("Caja y arqueo", R.drawable.ilu_caja, onCaja))
     }
 
     Pantalla(
@@ -62,7 +71,9 @@ fun InicioPantalla(
                 }
             }
             if (propietaria) {
-                Text("Usuarios, roles, zonas de delivery, compras y reportes: en el panel web", style = MaterialTheme.typography.bodyMedium)
+                Text("Usuarios, roles, menú y tarifas, compras y reportes: en el panel web", style = MaterialTheme.typography.bodyMedium)
+            } else if (soloWeb) {
+                Text("Menú, compras y reportes: en el panel web", style = MaterialTheme.typography.bodyMedium)
             }
 
             Spacer(Modifier.height(12.dp))

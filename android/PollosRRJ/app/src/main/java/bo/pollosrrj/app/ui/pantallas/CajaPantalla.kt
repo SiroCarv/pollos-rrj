@@ -255,8 +255,34 @@ private fun ResultadoArqueo(vm: CajaViewModel, r: CajaResultadoDto) {
     if (vm.cargando) {
         Cargando()
     } else {
-        Boton(onClick = { vm.cerrar() }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Cerrar caja") }
+        BotonCierre(vm, r)
         TextButton(onClick = { vm.retroceder() }, modifier = Modifier.fillMaxWidth()) { Text("Volver a contar") }
+    }
+}
+
+/**
+ * La caja solo se cierra si cuadran el efectivo y el QR. Si no cuadra, la cajera debe volver a contar
+ * y solo la propietaria puede cerrarla escribiendo el motivo.
+ */
+@Composable
+private fun BotonCierre(vm: CajaViewModel, r: CajaResultadoDto) {
+    val ancho = Modifier.fillMaxWidth().height(52.dp)
+    when {
+        r.cuadra -> Boton(onClick = { vm.cerrar() }, modifier = ancho) { Text("Cerrar caja") }
+        r.puedeCerrarSinCuadrar -> {
+            Text("La caja no cuadra. Vuelva a contar. Si sigue igual, escriba el motivo para cerrarla.", fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = vm.motivo,
+                onValueChange = { vm.motivo = it.take(255) },
+                label = { Text("Motivo") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Boton(onClick = { vm.cerrar() }, enabled = vm.motivo.isNotBlank(), modifier = ancho) { Text("Cerrar sin cuadrar") }
+        }
+        else -> {
+            Text("No se puede cerrar hasta que cuadre. Vuelva a contar; si sigue igual, llame a la propietaria.", fontWeight = FontWeight.Bold)
+            Boton(onClick = {}, enabled = false, modifier = ancho) { Text("Cerrar caja") }
+        }
     }
 }
 
@@ -293,6 +319,7 @@ private fun CierreRegistrado(vm: CajaViewModel, r: CajaResultadoDto, onInicio: (
         FilaValor("Efectivo", textoCuadre(r.resultadoEfectivo, r.diferenciaEfectivo).replace(":", ""))
         FilaValor("QR", textoCuadre(r.resultadoQr, r.diferenciaQr).replace(":", ""))
         FilaValor("Total recaudado", bs(r.totalRecaudado), negrita = true)
+        if (!r.cuadra) r.observaciones?.let { Text("Motivo del cierre sin cuadrar: $it", style = MaterialTheme.typography.bodySmall) }
     }
     Spacer(Modifier.height(24.dp))
     if (vm.cargando) {

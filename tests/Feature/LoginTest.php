@@ -52,7 +52,7 @@ class LoginTest extends TestCase
         $this->get('/panel')
             ->assertOk()
             ->assertSee('Usuarios y roles')
-            ->assertSee('Zonas de delivery')
+            ->assertSee('Menú y tarifas')->assertSee('Resumen del día')->assertSee('Historial de cajas')->assertSee('Reporte semanal')
             ->assertSee('Compras de bebidas')->assertSee('Platos más vendidos')->assertSee('Horas de mayor demanda')
             ->assertDontSee('Nuevo pedido')->assertDontSee('Cola de cocina');
     }
@@ -62,7 +62,7 @@ class LoginTest extends TestCase
         $this->ingresar('caja1');
         $this->get('/panel')->assertOk()
             ->assertSee('Abrir la caja')->assertSee('se hacen desde la app')
-            ->assertDontSee('Usuarios y roles')->assertDontSee('Zonas de delivery');
+            ->assertDontSee('Usuarios y roles')->assertDontSee('Menú y tarifas');
 
         $this->post('/logout');
 

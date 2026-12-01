@@ -67,7 +67,7 @@ class LoginController extends Controller
         $usuario = Usuario::where('usuario', $login)->first();
         $correcta = Hash::check($datos['password'], $usuario?->password ?? self::HASH_RELLENO);
 
-        if (! $usuario || ! $correcta) {
+        if (! $usuario || ! $correcta || $usuario->eliminado_en) {
             RateLimiter::hit($claveUsuario, self::BLOQUEO_SEG);
             RateLimiter::hit($claveIp, self::BLOQUEO_SEG);
             $this->fallo(self::MSG_GENERICO);

@@ -26,10 +26,20 @@
         td, th { padding: 3px 0; text-align: left; }
         td + td, th + th { text-align: right; }
         .total td { border-top: 1px solid #999; font-weight: 700; }
+        .acciones-web { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+        .acciones-web button { font: inherit; padding: 6px 18px; cursor: pointer; }
+        @media print { .acciones-web { display: none; } }
     </style>
 </head>
 <body>
 <main>
+    @if ($enWeb ?? false)
+        {{-- Solo en el panel web (SCRUM-44): la app imprime la hoja con su propio botón. --}}
+        <div class="acciones-web">
+            <button type="button" onclick="window.print()">Imprimir</button>
+            <a href="{{ route('cajas.index') }}">Volver al historial de cajas</a>
+        </div>
+    @endif
     <h1>Pollos RR&amp;J</h1>
     <p>Arqueo de la caja N° {{ $caja->id }}</p>
     <p>Fecha de trabajo: {{ $caja->fecha_trabajo->format('d/m/Y') }}</p>
@@ -76,7 +86,7 @@
     @endif
 
     @if ($caja->observaciones)
-        <h2>Observaciones</h2>
+        <h2>{{ \App\Services\Caja::resultado((float) $caja->diferencia_efectivo) === 'cuadra' && \App\Services\Caja::resultado((float) $caja->diferencia_qr) === 'cuadra' ? 'Observaciones' : 'Motivo del cierre sin cuadrar' }}</h2>
         <p>{{ $caja->observaciones }}</p>
     @endif
 

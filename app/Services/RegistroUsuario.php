@@ -5,17 +5,21 @@ namespace App\Services;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 /**
  * Registro de usuario con aprobación (SCRUM-38, RF-01.4, CU-16). Lo usan la pantalla M26 de la app (API)
  * y W12 de la web. Se pide el correo, que solo sirve para recuperar la contraseña (se ingresa con usuario
  * y contraseña). La cuenta se crea PENDIENTE y sin roles; no puede ingresar hasta que la propietaria
- * la apruebe en "Usuarios y roles" (W10). Solo se ofrecen los roles de cajera y cocina.
+ * la apruebe en "Usuarios y roles" (W10). Se ofrecen los roles de cajera, cocina y los que ella haya creado.
  */
 class RegistroUsuario
 {
-    /** Roles que puede pedir quien se registra. La propietaria no se auto-registra. */
-    public const ROLES_OFRECIDOS = ['Cajera', 'Cocina'];
+    /** Roles que puede pedir quien se registra: todos menos propietaria, que no se auto-registra (SCRUM-49). */
+    public static function rolesOfrecidos(): array
+    {
+        return Rol::where('nombre', '!=', Rol::PROPIETARIA)->orderBy('id')->pluck('nombre')->all();
+    }
 
     public static function reglas(): array
     {
@@ -24,7 +28,7 @@ class RegistroUsuario
             'usuario'         => ['required', 'string', 'min:3', 'max:50', 'regex:/^[A-Za-z0-9._-]+$/', 'unique:usuario,usuario'],
             'email'           => ['required', 'email', 'max:100', 'unique:usuario,email'],
             'password'        => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
-            'rol'             => ['required', 'in:' . implode(',', self::ROLES_OFRECIDOS)],
+            'rol'             => ['required', Rule::in(self::rolesOfrecidos())],
         ];
     }
 
@@ -45,7 +49,7 @@ class RegistroUsuario
             'password.min'             => 'La contraseña debe tener al menos 8 caracteres.',
             'password.confirmed'       => 'Las contraseñas no coinciden.',
             'rol.required'             => 'Elija el rol que solicita.',
-            'rol.in'                   => 'Elija cajera o cocina.',
+            'rol.in'                   => 'Elija uno de los roles de la lista.',
         ];
     }
 

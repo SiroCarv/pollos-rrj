@@ -124,3 +124,41 @@ a.boton { text-align: center; }
 @media (max-width: 560px) {
     .tabla th, .tabla td { padding: 8px 6px; font-size: .9rem; }
 }
+
+/* ---------- Historial de pedidos (W03) ---------- */
+.rango .campo-etq select.campo { min-width: 170px; }
+.resumen { display: flex; gap: 12px; flex-wrap: wrap; }
+.resumen__dato { background: var(--papel); border-radius: 12px; padding: 10px 18px; min-width: 130px; box-shadow: 0 5px 12px rgba(29, 22, 17, .1); }
+.resumen__dato small { display: block; color: var(--gris); font-weight: 650; }
+.resumen__dato strong { font-size: 1.25rem; }
+.paginas { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.paginas .botones { margin-top: 0; }
+
+/* ---------- Menú y tarifas (W07) ---------- */
+.menu-tarifas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 18px; align-items: start; }
+.menu-tarifas > * { min-width: 0; }
+.menu-tarifas .tabla tfoot a { color: var(--rojo); }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Casillas agrupadas (nuevo usuario y roles) ---------- */
+.opciones { border: 0; padding: 0; margin: 12px 0; }
+.opciones legend { font-size: .9rem; font-weight: 650; color: var(--gris); padding: 0; }
+.opciones .campo-check { margin: 8px 0; }
+.opciones--dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); column-gap: 14px; }
+.opciones--dos legend { grid-column: 1 / -1; }
+.menu-tarifas .barra-titulo { margin-bottom: 12px; }
+.menu-tarifas .tabla th, .menu-tarifas .tabla td { padding: 9px 7px; font-size: .9rem; }
+.menu-tarifas .tabla td:nth-child(n+2) { white-space: nowrap; }
+.menu-tarifas .buscador .campo { flex: 1 1 120px; min-width: 0; }
+.tabla-ancha { position: relative; }   /* para que .solo-lector no ensanche la página en el celular */
+
+/* Botones junto al título: mismo ancho y alto, separados de lo que sigue */
+.barra-titulo { margin-bottom: 16px; }
+.barra-titulo .cabecera { margin-bottom: 0; }
+.barra-titulo > .botones { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 0; }
+.barra-titulo > .botones > .boton { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 18px; box-shadow: 0 3px 0 rgba(29, 22, 17, .22); }
+
+/* Botón de formulario con el mismo aspecto que los enlaces "Editar" de las tablas */
+.tabla td.acciones button.pildora { display: inline-block; padding: 3px 12px; border: 2px solid var(--borde); border-radius: 999px; background: #fff; color: inherit; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; }
+.tabla td.acciones a:not(.boton), .tabla td.acciones button.pildora { line-height: 1.5; vertical-align: middle; }
+.tabla td.acciones button.pildora:hover { border-color: var(--tinta); }

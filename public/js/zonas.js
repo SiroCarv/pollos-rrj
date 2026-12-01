@@ -50,6 +50,10 @@
         });
     }
 
+    // Con JavaScript la tabla se filtra al escribir: el botón «Buscar» solo hace falta sin él (W07).
+    var enviar = campo.form && campo.form.querySelector('button[type="submit"]:not([name])');
+    if (enviar) enviar.style.display = 'none';
+
     campo.addEventListener('input', filtrar);
     filtrar();
 })();

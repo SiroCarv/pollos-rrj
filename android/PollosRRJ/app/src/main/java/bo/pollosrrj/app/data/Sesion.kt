@@ -47,6 +47,14 @@ class Sesion(context: Context) {
 
     fun tieneRol(vararg roles: String): Boolean = usuario?.roles?.any { it in roles } == true
 
+    /** Verdadero si alguno de sus roles incluye alguno de esos módulos (SCRUM-49). */
+    fun tieneModulo(vararg modulos: String): Boolean {
+        val u = usuario ?: return false
+        // Una sesión guardada por una versión anterior de la app no trae los módulos: se deducen de los roles base.
+        val propios = u.modulos ?: u.roles.flatMap { MODULOS_BASE[it] ?: emptyList() }
+        return modulos.any { it in propios }
+    }
+
     private fun leerUsuario(): UsuarioDto? {
         if (prefs.getString(K_TOKEN, null) == null) return null
         val json = prefs.getString(K_USUARIO, null) ?: return null
@@ -62,5 +70,10 @@ class Sesion(context: Context) {
         private const val K_TOKEN = "token"
         private const val K_USUARIO = "usuario"
         private const val K_URL = "base_url"
+        private val MODULOS_BASE = mapOf(
+            "Propietaria" to listOf("pedidos", "cocina", "caja", "compras", "menu", "reportes"),
+            "Cajera" to listOf("pedidos", "caja"),
+            "Cocina" to listOf("cocina"),
+        )
     }
 }

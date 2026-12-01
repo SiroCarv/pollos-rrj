@@ -44,7 +44,7 @@ class AuthController extends Controller
         $usuario = Usuario::where('usuario', $login)->first();
         $correcta = Hash::check($datos['password'], $usuario?->password ?? self::HASH_RELLENO);
 
-        if (! $usuario || ! $correcta) {
+        if (! $usuario || ! $correcta || $usuario->eliminado_en) {
             RateLimiter::hit($clave, self::BLOQUEO_SEG);
 
             return response()->json(['message' => self::MSG_GENERICO], 401);
@@ -66,6 +66,12 @@ class AuthController extends Controller
         [, $token] = TokenAcceso::emitir($usuario, $datos['dispositivo'] ?? null);
 
         return response()->json(['token' => $token, 'usuario' => $this->usuario($usuario)]);
+    }
+
+    /** Roles que se pueden pedir al crear la cuenta: cajera, cocina y los que creó la propietaria (SCRUM-49). */
+    public function rolesRegistro(): JsonResponse
+    {
+        return response()->json(['roles' => RegistroUsuario::rolesOfrecidos()]);
     }
 
     /** Crear usuario desde la app (M26, SCRUM-38): queda pendiente hasta que la propietaria la apruebe (M28). */
@@ -121,6 +127,8 @@ class AuthController extends Controller
             'nombre_completo' => $u->nombre_completo,
             'usuario'         => $u->usuario,
             'roles'           => $u->roles()->orderBy('rol.id')->pluck('nombre')->values(),
+            // La app muestra solo las opciones de estos módulos (SCRUM-49).
+            'modulos'         => $u->modulos(),
             'debe_cambiar_password' => (bool) $u->debe_cambiar_password,
         ];
     }

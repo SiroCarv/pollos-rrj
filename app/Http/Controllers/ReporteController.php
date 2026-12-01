@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Validator as Validador;
 use Illuminate\View\View;
 
-/** Reportes del panel: platos más vendidos (W05, SCRUM-22) y horas de mayor demanda (W06, SCRUM-33). */
+/** Reportes del panel: platos más vendidos (W05, SCRUM-22), horas de mayor demanda (W06, SCRUM-33) y reporte semanal (W21). */
 class ReporteController extends Controller
 {
     /** Días que abarca el reporte cuando todavía no se eligió un rango. */
@@ -53,6 +53,39 @@ class ReporteController extends Controller
             // Si hay empate se nombran todas las horas con ese máximo.
             'picos'  => $maximo > 0 ? $horas->filter(fn (int $n) => $n === $maximo)->keys() : collect(),
         ])->withErrors($validador);
+    }
+
+    /** Semanas que se pueden elegir hacia atrás como máximo. */
+    private const SEMANAS_MAXIMAS = 104;
+
+    /** Reporte semanal (W21; CU-19, SCRUM-45, RF-07.6): cada fecha de trabajo de la semana (lunes a domingo) y su total. */
+    public function semanal(Request $request, Reportes $reportes): View
+    {
+        $hoy = Jornada::fechaTrabajo();
+        $actual = $hoy->copy()->startOfWeek(Carbon::MONDAY);
+        $primera = $reportes->primeraFecha();
+        $desde = $primera ? Carbon::parse($primera)->startOfWeek(Carbon::MONDAY) : $actual->copy();
+        $desde = $desde->max($actual->copy()->subWeeks(self::SEMANAS_MAXIMAS - 1))->min($actual);
+
+        $semanas = [];
+        for ($lunes = $actual->copy(); $lunes->gte($desde); $lunes->subWeek()) {
+            $semanas[$lunes->toDateString()] = $lunes->format('d/m/Y') . ' al ' . $lunes->copy()->addDays(6)->format('d/m/Y');
+        }
+
+        // Una semana que no está en la lista (dirección escrita a mano) muestra la actual.
+        $elegida = $request->query('semana');
+        $elegida = is_string($elegida) && isset($semanas[$elegida]) ? $elegida : $actual->toDateString();
+
+        $lunes = Carbon::parse($elegida);
+        $dias = $reportes->totalesPorFecha($lunes, $lunes->copy()->addDays(6));
+
+        return view('reportes.semanal', [
+            'semanas' => $semanas,
+            'elegida' => $elegida,
+            'dias'    => $dias,
+            'total'   => Reportes::sumar($dias),
+            'hoy'     => $hoy->toDateString(),
+        ]);
     }
 
     /**
