@@ -30,11 +30,18 @@ class Pedido extends Model
         'en_preparacion' => 'En preparación',
         'listo'          => 'Listo',
         'entregado'      => 'Entregado',
+        'anulado'        => 'Anulado',
     ];
 
     public const CANALES = ['presencial' => 'Presencial', 'telefono' => 'Telefónico', 'whatsapp' => 'WhatsApp'];
     public const ENTREGAS = ['llevar' => 'Llevar', 'mesa' => 'Mesa', 'delivery' => 'Delivery'];
     public const METODOS = ['efectivo' => 'Efectivo', 'qr' => 'QR', 'mixto' => 'Mixto'];
+
+    /** Pedidos que cuentan como venta: cobrados y no anulados (los anulados se devolvieron, RF-02.5). */
+    public function scopeVendidos($consulta)
+    {
+        return $consulta->where($this->qualifyColumn('pagado'), true)->where($this->qualifyColumn('estado'), '!=', 'anulado');
+    }
 
     public function detalles(): HasMany
     {

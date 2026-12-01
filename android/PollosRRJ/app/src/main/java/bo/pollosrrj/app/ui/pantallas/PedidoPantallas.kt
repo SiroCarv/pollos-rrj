@@ -69,11 +69,12 @@ private fun BotonesAtrasSiguiente(onAtras: () -> Unit, siguiente: String, onSigu
 // Paso 1 (M05): platos. Un toque agrega el plato con su precio fijo.
 // ---------------------------------------------------------------------------------------------
 @Composable
-fun PlatosPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> Unit, onAbrirCaja: () -> Unit) {
+fun PlatosPantalla(vm: PedidoViewModel, puedeAbrirCaja: Boolean, onAtras: () -> Unit, onSiguiente: () -> Unit, onAbrirCaja: () -> Unit) {
     LaunchedEffect(Unit) { vm.cargarMenu() }
     // M31: sin caja abierta no se registra la venta. "No" vuelve a la pantalla anterior.
     if (vm.cajaCerrada) {
         DialogoCajaCerrada(
+            puedeAbrir = puedeAbrirCaja,
             onSi = { vm.cajaCerrada = false; onAbrirCaja() },
             onNo = { vm.cajaCerrada = false; onAtras() },
         )
@@ -157,8 +158,14 @@ fun ExtrasPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> 
                 Cargando()
             } else {
                 val pollos = menu.platos.filter { it.categoria == "Pollo" && (vm.platos[it.id] ?: 0) > 0 }
-                if (pollos.isNotEmpty()) {
-                    Text("Pura papa o puro arroz (pollo económico)", fontWeight = FontWeight.Bold)
+                val opciones = when {
+                    menu.recargoPuraPapa != null && menu.recargoPuroArroz != null -> "Pura papa o puro arroz"
+                    menu.recargoPuraPapa != null -> "Pura papa"
+                    menu.recargoPuroArroz != null -> "Puro arroz"
+                    else -> null
+                }
+                if (pollos.isNotEmpty() && opciones != null) {
+                    Text("$opciones (pollo económico)", fontWeight = FontWeight.Bold)
                     pollos.forEach { p -> PresaConOpciones(vm, p, menu.recargoPuraPapa, menu.recargoPuroArroz) }
                 }
                 Text("Porciones y salsas extra", fontWeight = FontWeight.Bold)
@@ -189,7 +196,7 @@ fun ExtrasPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onSiguiente: () -> 
 
 /** Una presa pedida: cuántas van con pura papa y cuántas con puro arroz; el resto va normal. */
 @Composable
-private fun PresaConOpciones(vm: PedidoViewModel, p: ProductoDto, recargoPapa: Double, recargoArroz: Double) {
+private fun PresaConOpciones(vm: PedidoViewModel, p: ProductoDto, recargoPapa: Double?, recargoArroz: Double?) {
     val pedidas = vm.platos[p.id] ?: 0
     val papa = vm.puraPapa[p.id] ?: 0
     val arroz = vm.puroArroz[p.id] ?: 0
@@ -203,10 +210,14 @@ private fun PresaConOpciones(vm: PedidoViewModel, p: ProductoDto, recargoPapa: D
                 Text(if (normales == 1) "1 normal" else "$normales normales", style = MaterialTheme.typography.bodySmall)
             }
         }
-        FilaOpcion(R.drawable.ilu_papas, "Pura papa (+${bs(recargoPapa)})", papa, maximo = papa + normales,
-            onMenos = { vm.cambiarPuraPapa(p.id, -1) }, onMas = { vm.cambiarPuraPapa(p.id, 1) })
-        FilaOpcion(R.drawable.ilu_arroz, "Puro arroz (+${bs(recargoArroz)})", arroz, maximo = arroz + normales,
-            onMenos = { vm.cambiarPuroArroz(p.id, -1) }, onMas = { vm.cambiarPuroArroz(p.id, 1) })
+        if (recargoPapa != null) {
+            FilaOpcion(R.drawable.ilu_papas, "Pura papa (+${bs(recargoPapa)})", papa, maximo = papa + normales,
+                onMenos = { vm.cambiarPuraPapa(p.id, -1) }, onMas = { vm.cambiarPuraPapa(p.id, 1) })
+        }
+        if (recargoArroz != null) {
+            FilaOpcion(R.drawable.ilu_arroz, "Puro arroz (+${bs(recargoArroz)})", arroz, maximo = arroz + normales,
+                onMenos = { vm.cambiarPuroArroz(p.id, -1) }, onMas = { vm.cambiarPuroArroz(p.id, 1) })
+        }
     }
 }
 
@@ -383,7 +394,7 @@ fun ResumenPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onCobrar: () -> Un
 // Cobro (M11 efectivo, M12 QR, M33 mixto). La app no muestra ningún QR: solo registra cuánto se pagó por cada medio.
 // ---------------------------------------------------------------------------------------------
 @Composable
-fun CobroPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onRegistrado: () -> Unit, onAbrirCaja: () -> Unit) {
+fun CobroPantalla(vm: PedidoViewModel, puedeAbrirCaja: Boolean, onAtras: () -> Unit, onRegistrado: () -> Unit, onAbrirCaja: () -> Unit) {
     val total = vm.calculo?.total ?: 0.0
     // En centavos para comparar sin errores de redondeo.
     val totalCentavos = (total * 100).roundToInt()
@@ -398,6 +409,7 @@ fun CobroPantalla(vm: PedidoViewModel, onAtras: () -> Unit, onRegistrado: () -> 
     // La caja se pudo cerrar mientras se armaba el pedido.
     if (vm.cajaCerrada) {
         DialogoCajaCerrada(
+            puedeAbrir = puedeAbrirCaja,
             onSi = { vm.cajaCerrada = false; onAbrirCaja() },
             onNo = { vm.cajaCerrada = false; onAtras() },
         )
@@ -568,6 +580,9 @@ fun RegistradoPantalla(vm: PedidoViewModel, onNuevo: () -> Unit, onPedidos: () -
                 Ilustrado(R.drawable.ilu_listo)
                 Text("Pedido N° ${p.id}", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Estado: ${p.estadoTexto}", fontWeight = FontWeight.Bold)
+                p.tiempoEsperaMin?.let {
+                    Text("Espera estimada: $it min (arroz agotado)", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
                 Tarjeta {
                     Text("Comanda", fontWeight = FontWeight.Bold)
                     Text("Canal: ${p.canalTexto} · Entrega: ${p.entregaTexto}")

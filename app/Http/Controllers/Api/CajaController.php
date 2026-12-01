@@ -63,7 +63,9 @@ class CajaController extends Controller
         }
         $datos = $this->validarCierre($request);
 
-        return response()->json($this->caja->arqueo($caja, $datos['conteo'], (float) $datos['qr_en_cuenta']) + $this->caja->datosCierre($caja));
+        $arqueo = $this->caja->arqueo($caja, $datos['conteo'], (float) $datos['qr_en_cuenta']);
+
+        return response()->json($arqueo + $this->caja->datosCierre($caja) + $this->permisoCierre($request, $arqueo));
     }
 
     /** Cierra la caja, guarda la fecha, la hora y quién la cerró (M35). */
@@ -80,7 +82,9 @@ class CajaController extends Controller
             return response()->json(['message' => 'La caja cambió mientras contaba. Vuelva a abrir la pantalla de cierre.'], 422);
         }
 
-        return response()->json($this->caja->cerrar($caja, $request->user(), $datos['conteo'], (float) $datos['qr_en_cuenta'], $datos['observaciones'] ?? null));
+        $arqueo = $this->caja->cerrar($caja, $request->user(), $datos['conteo'], (float) $datos['qr_en_cuenta'], $datos['observaciones'] ?? null);
+
+        return response()->json($arqueo + $this->permisoCierre($request, $arqueo));
     }
 
     /** Arqueo listo para imprimir (la app lo abre y lo manda a la impresora). */
@@ -95,6 +99,14 @@ class CajaController extends Controller
         }
 
         return view('caja.arqueo', ['caja' => $caja->load(['usuario', 'usuarioCierre', 'conteos'])]);
+    }
+
+    /** Lo que la app necesita para mostrar o no el botón de cierre (SCRUM-56). */
+    private function permisoCierre(Request $request, array $arqueo): array
+    {
+        $cuadra = Caja::cuadra($arqueo);
+
+        return ['cuadra' => $cuadra, 'puede_cerrar_sin_cuadrar' => ! $cuadra && $request->user()->tieneRol('Propietaria')];
     }
 
     private function validarCierre(Request $request): array

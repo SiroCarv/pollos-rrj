@@ -17,10 +17,10 @@
         <div class="tarjeta vacio">
             <img src="{{ dibujo('olla') }}" alt="">
             <h2>Tu trabajo está en la app móvil</h2>
-            <p>El panel web es para la caja y la administración. Con tu usuario ingresa a la app <strong>Pollos RR&amp;J</strong> en el celular para {{ $roles->contains('Cocina') ? 'ver la cola de cocina' : 'trabajar' }}.</p>
+            <p>El panel web es para la caja y la administración. Con tu usuario ingresa a la app <strong>Pollos RR&amp;J</strong> en el celular para {{ $enCocina ? 'ver la cola de cocina' : 'trabajar' }}.</p>
         </div>
-    @elseif (! $roles->contains('Propietaria'))
-        <p class="ayuda">Los pedidos, el cobro y el cierre de caja se hacen desde la app en el celular.</p>
+    @elseif (! $roles->contains('Propietaria') && auth()->user()->puede('pedidos', 'cocina'))
+        <p class="ayuda">Los pedidos, el cobro, la cocina y el cierre de caja se hacen desde la app en el celular.</p>
     @endif
 
     <div class="modulos">

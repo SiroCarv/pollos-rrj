@@ -9,6 +9,7 @@ use App\Models\BilleteRecibido;
 use App\Models\DetallePedido;
 use App\Models\Pedido;
 use App\Models\Producto;
+use App\Services\Arroz;
 use App\Services\Caja;
 use App\Services\CalculadoraPedido;
 use App\Services\Jornada;
@@ -19,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Pedido, cobro y entrega para la app de la cajera (CU-10, CU-11 y CU-13 paso 3).
+ * Pedido, cobro, entrega y anulación para la app de la cajera (CU-10, CU-11, CU-12 y CU-13 paso 3).
  * La app arma el pedido en pantalla, pide el cálculo y al final lo envía junto con el cobro.
  */
 class PedidoController extends Controller
@@ -76,6 +77,7 @@ class PedidoController extends Controller
                     'pagado'            => true,
                     'fecha_hora_pago'   => $ahora,
                     'estado'            => 'pendiente',
+                    'tiempo_espera_min' => Arroz::esperaMin(),     // 30 min si cocina marcó el arroz agotado (SCRUM-34)
                     'subtotal'          => $calculo['subtotal'],
                     'total'             => $calculo['total'],
                     'fecha_trabajo'     => $caja->fecha_trabajo->toDateString(),
@@ -143,6 +145,11 @@ class PedidoController extends Controller
             ]);
         }
 
+        // Con otros centavos la caja no podría cuadrar: no hay monedas para contarlos (SCRUM-56).
+        if (((int) round($efectivo * 100)) % 50 !== 0) {
+            throw ValidationException::withMessages(['monto_efectivo' => 'El efectivo debe ser en bolivianos enteros o con Bs 0,50.']);
+        }
+
         return ['metodo_pago' => $metodo, 'monto_efectivo' => $efectivo, 'monto_qr' => round($total - $efectivo, 2), 'monto_recibido' => null, 'cambio' => null];
     }
 
@@ -200,11 +207,42 @@ class PedidoController extends Controller
         return (new PedidoResource($pedido->load(['detalles.producto', 'zona', 'billetes'])))->response();
     }
 
+    /**
+     * Anula un pedido que todavía no se prepara (SCRUM-36 y 46, RF-02.5): queda "anulado", deja de sumar en la caja y
+     * la cajera devuelve el dinero al cliente por el mismo medio con que pagó. Iniciada la preparación no se anula.
+     */
+    public function anular(Pedido $pedido): JsonResponse
+    {
+        // Con el candado no se puede anular mientras alguien está cerrando la caja.
+        $motivo = Caja::conCandado(function () use ($pedido) {
+            $pedido->refresh();
+            if ($pedido->estado === 'pendiente' && $pedido->arqueo && $pedido->arqueo->estado !== ArqueoCaja::ABIERTA) {
+                return 'La caja N° ' . $pedido->arqueo_caja_id . ' en la que se cobró ya se cerró: el pedido no se puede anular.';
+            }
+
+            // Solo cambia si sigue pendiente en este instante: cocina puede estar iniciándolo.
+            $anulado = Pedido::whereKey($pedido->id)->where('estado', 'pendiente')->update(['estado' => 'anulado']);
+            $pedido->refresh();
+
+            return $anulado ? null : match ($pedido->estado) {
+                'en_preparacion' => 'El pedido N° ' . $pedido->id . ' ya está en preparación: desde este momento no se anula ni hay devolución.',
+                'anulado'        => 'El pedido N° ' . $pedido->id . ' ya está anulado.',
+                default          => 'El pedido N° ' . $pedido->id . ' ya fue preparado: no se anula ni hay devolución.',
+            };
+        });
+
+        if ($motivo !== null) {
+            return response()->json(['message' => $motivo], 422);
+        }
+
+        return (new PedidoResource($pedido->load(['detalles.producto', 'zona', 'billetes'])))->response();
+    }
+
     // ---------- Utilidades ----------
 
     private function reglas(bool $cobro): array
     {
-        $producto = Rule::exists('producto', 'id')->where('disponible', true);
+        $producto = Rule::exists('producto', 'id')->where('disponible', true)->whereNull('deleted_at');
 
         return [
             'platos'                => ['required', 'array', 'min:1'],
@@ -235,6 +273,8 @@ class PedidoController extends Controller
         return [
             'platos.required'             => 'Toque al menos un plato para continuar.',
             'platos.min'                  => 'Toque al menos un plato para continuar.',
+            'platos.*.producto_id.exists' => 'Uno de los productos ya no está en el menú. Vuelva a armar el pedido.',
+            'extras.*.producto_id.exists' => 'Uno de los extras ya no está en el menú. Vuelva a armar el pedido.',
             'tipo_pedido.required'        => 'Elija por qué canal llegó el pedido.',
             'tipo_entrega.required'       => 'Elija el tipo de entrega.',
             'zona_id.required_if'         => 'El pedido es delivery. Elija el barrio para calcular la tarifa de la moto antes de continuar.',
@@ -257,6 +297,11 @@ class PedidoController extends Controller
         foreach ($datos['platos'] as $i => $p) {
             if (! in_array($categorias[$p['producto_id']]->categoria->nombre, ['Pollo', 'Hamburguesa', 'Salchipapa'], true)) {
                 $errores["platos.$i.producto_id"] = 'Ese producto no es un plato.';
+            }
+            foreach (['pura_papa' => CalculadoraPedido::PURA_PAPA, 'puro_arroz' => CalculadoraPedido::PURO_ARROZ] as $campo => $recargo) {
+                if (($p[$campo] ?? 0) > 0 && CalculadoraPedido::recargo($recargo) === null) {
+                    $errores["platos.$i.$campo"] = ($campo === 'pura_papa' ? 'Pura papa' : 'Puro arroz') . ' ya no está en el menú. Vuelva a armar el pedido.';
+                }
             }
         }
         foreach ($datos['extras'] ?? [] as $i => $e) {

@@ -34,6 +34,10 @@ class NegocioSeeder extends Seeder
             ['Extra', 'Salsa extra', 3, 'salsa'],
         ];
         foreach ($menu as [$categoria, $nombre, $precio, $imagen]) {
+            // Volver a sembrar no repone lo que se eliminó desde "Menú y tarifas".
+            if (Producto::onlyTrashed()->where('nombre', $nombre)->exists() && Producto::where('nombre', $nombre)->doesntExist()) {
+                continue;
+            }
             Producto::updateOrCreate(
                 ['nombre' => $nombre],
                 ['categoria_id' => $cat[$categoria]->id, 'precio' => $precio, 'disponible' => true, 'imagen' => $imagen]

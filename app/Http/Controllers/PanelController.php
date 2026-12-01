@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Rol;
+use App\Models\Usuario;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -14,17 +17,32 @@ use Illuminate\View\View;
 class PanelController extends Controller
 {
     /**
-     * Módulos del panel web (los usan la pantalla principal y el menú lateral).
-     * Solo están los que piden las historias de los Sprints 1 a 4.
+     * Secciones del panel web (las usan la pantalla principal y el menú lateral), en el orden de los mockups.
+     * "modulo" es el módulo que debe tener alguno de los roles (SCRUM-49); null = solo la propietaria.
      */
     public const MODULOS = [
-        ['titulo' => 'Caja',              'detalle' => 'Abrir la caja contando billetes y monedas.',                          'roles' => ['Cajera', 'Propietaria'], 'ruta' => 'caja.index',     'patron' => 'caja.*',     'dibujo' => 'caja'],
-        ['titulo' => 'Platos más vendidos', 'detalle' => 'Cuánto pollo, salchipapa y hamburguesa se vendió en cada fecha.',  'roles' => ['Propietaria'],           'ruta' => 'reportes.platos', 'patron' => 'reportes.platos', 'dibujo' => 'grafico'],
-        ['titulo' => 'Horas de mayor demanda', 'detalle' => 'Pedidos por hora para prepararse antes del movimiento.',         'roles' => ['Propietaria'],           'ruta' => 'reportes.horas',  'patron' => 'reportes.horas',  'dibujo' => 'reloj'],
-        ['titulo' => 'Zonas de delivery', 'detalle' => 'Barrios y tarifa de la moto: agregar, editar y eliminar zonas.',     'roles' => ['Propietaria'],           'ruta' => 'zonas.index',    'patron' => 'zonas.*',    'dibujo' => 'moto'],
-        ['titulo' => 'Compras de bebidas', 'detalle' => 'Anotar lo comprado al proveedor: producto, cantidad y monto.',      'roles' => ['Propietaria'],           'ruta' => 'compras.index',   'patron' => 'compras.*',       'dibujo' => 'botella'],
-        ['titulo' => 'Usuarios y roles',  'detalle' => 'Roles de propietaria, cajera y cocina; aprobación de cuentas nuevas.', 'roles' => ['Propietaria'],         'ruta' => 'usuarios.index', 'patron' => 'usuarios.*', 'dibujo' => 'llave'],
+        ['titulo' => 'Resumen del día',   'detalle' => 'Ventas, efectivo, QR, delivery y compras de la jornada.',                 'modulo' => 'reportes', 'ruta' => 'resumen.index',    'patron' => 'resumen.*',        'dibujo' => 'grafico'],
+        ['titulo' => 'Historial de pedidos', 'detalle' => 'Buscar los pedidos, ver lo cobrado y el detalle de cada uno.',         'modulo' => null,       'ruta' => 'historial.index',  'patron' => 'historial.*',      'dibujo' => 'pedido'],
+        ['titulo' => 'Caja',              'detalle' => 'Abrir la caja contando billetes y monedas.',                              'modulo' => 'caja',     'ruta' => 'caja.index',       'patron' => 'caja.*',           'dibujo' => 'caja'],
+        ['titulo' => 'Historial de cajas', 'detalle' => 'Aperturas, cierres, ingresos y el arqueo de cada caja.',                 'modulo' => null,       'ruta' => 'cajas.index',      'patron' => 'cajas.*',          'dibujo' => 'monedas'],
+        ['titulo' => 'Platos más vendidos', 'detalle' => 'Cuánto pollo, salchipapa y hamburguesa se vendió en cada fecha.',      'modulo' => 'reportes', 'ruta' => 'reportes.platos',  'patron' => 'reportes.platos',  'dibujo' => 'pollo'],
+        ['titulo' => 'Horas de mayor demanda', 'detalle' => 'Pedidos por hora para prepararse antes del movimiento.',             'modulo' => 'reportes', 'ruta' => 'reportes.horas',   'patron' => 'reportes.horas',   'dibujo' => 'reloj'],
+        ['titulo' => 'Reporte semanal',   'detalle' => 'Ventas y compras de cada fecha de la semana y su total.',                 'modulo' => 'reportes', 'ruta' => 'reportes.semanal', 'patron' => 'reportes.semanal', 'dibujo' => 'luna'],
+        ['titulo' => 'Menú y tarifas',    'detalle' => 'Ítems y precios del menú, barrios y tarifa de la moto.',                  'modulo' => 'menu',     'ruta' => 'menu.index',       'patron' => ['menu.*', 'zonas.*'], 'dibujo' => 'moto'],
+        ['titulo' => 'Compras de bebidas', 'detalle' => 'Anotar lo comprado al proveedor: producto, cantidad y monto.',           'modulo' => 'compras',  'ruta' => 'compras.index',    'patron' => 'compras.*',        'dibujo' => 'botella'],
+        ['titulo' => 'Usuarios y roles',  'detalle' => 'Crear cuentas y roles, y aprobar los registros.',                         'modulo' => null,       'ruta' => 'usuarios.index',   'patron' => ['usuarios.*', 'roles.*'], 'dibujo' => 'llave'],
     ];
+
+    /** Las secciones con su indicador de acceso para este usuario. */
+    public static function secciones(Usuario $usuario): Collection
+    {
+        $propietaria = $usuario->tieneRol(Rol::PROPIETARIA);
+        $modulos = $usuario->modulos();
+
+        return collect(self::MODULOS)->map(fn (array $m) => $m + [
+            'permitido' => $m['modulo'] === null ? $propietaria : in_array($m['modulo'], $modulos, true),
+        ]);
+    }
 
     /** "/" lleva al panel si hay sesión, o al login si no. */
     public function inicio(): RedirectResponse
@@ -37,12 +55,11 @@ class PanelController extends Controller
         $usuario = Auth::user();
         $roles = $usuario->roles()->orderBy('rol.id')->pluck('nombre');
 
-        $modulos = collect(self::MODULOS)
-            ->filter(fn (array $m) => $roles->intersect($m['roles'])->isNotEmpty())
-            ->values();
+        $modulos = self::secciones($usuario)->where('permitido', true)->values();
 
         $soloApp = $modulos->isEmpty();
+        $enCocina = $usuario->puede('cocina') && ! $usuario->puede('pedidos');
 
-        return view('panel', compact('usuario', 'roles', 'modulos', 'soloApp'));
+        return view('panel', compact('usuario', 'roles', 'modulos', 'soloApp', 'enCocina'));
     }
 }

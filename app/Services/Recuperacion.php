@@ -57,7 +57,7 @@ class Recuperacion
     {
         $usuario = Usuario::where('usuario', trim($login))->first();
 
-        if (! $usuario) {
+        if (! $usuario || $usuario->eliminado_en) {
             $this->error('No existe un usuario «' . trim($login) . '». Revisa cómo está escrito.');
         }
         if ($usuario->estado === Usuario::PENDIENTE) {

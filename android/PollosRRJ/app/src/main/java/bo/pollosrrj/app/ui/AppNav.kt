@@ -17,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import bo.pollosrrj.app.PollosApp
 import bo.pollosrrj.app.data.Repositorio
+import bo.pollosrrj.app.ui.pantallas.ArrozPantalla
 import bo.pollosrrj.app.ui.pantallas.CajaPantalla
 import bo.pollosrrj.app.ui.pantallas.CanalPantalla
 import bo.pollosrrj.app.ui.pantallas.CobroPantalla
@@ -51,6 +52,7 @@ private const val PEDIDO_COBRO = "pedido/cobro"
 private const val PEDIDO_REGISTRADO = "pedido/registrado"
 private const val PEDIDOS = "pedidos"
 private const val COCINA = "cocina"
+private const val ARROZ = "arroz"
 private const val CAJA = "caja"
 private const val DETALLE = "detalle/{id}/{origen}"
 
@@ -120,6 +122,7 @@ fun AppNav(app: PollosApp) {
                 onNuevoPedido = { nav.navigate(PEDIDO) },
                 onPedidos = { nav.navigate(PEDIDOS) },
                 onCocina = { nav.navigate(COCINA) },
+                onArroz = { nav.navigate(ARROZ) },
                 onCaja = { nav.navigate(CAJA) },
                 onSalir = { alcance.launch { repo.cerrarSesion() } },
             )
@@ -131,6 +134,7 @@ fun AppNav(app: PollosApp) {
                 val vm = pedidoVm(nav, entrada, repo)
                 PlatosPantalla(
                     vm,
+                    puedeAbrirCaja = sesion.tieneModulo("caja"),
                     onAtras = { nav.popBackStack() },
                     onSiguiente = { nav.navigate(PEDIDO_EXTRAS) },
                     // Se abre encima del pedido: al volver con "<" no se pierde lo elegido.
@@ -161,6 +165,7 @@ fun AppNav(app: PollosApp) {
                 val vm = pedidoVm(nav, entrada, repo)
                 CobroPantalla(
                     vm,
+                    puedeAbrirCaja = sesion.tieneModulo("caja"),
                     onAtras = { nav.popBackStack() },
                     onRegistrado = {
                         // Una vez registrado no se puede volver atrás a cobrar otra vez.
@@ -196,6 +201,11 @@ fun AppNav(app: PollosApp) {
             CocinaPantalla(vm, onAtras = { nav.popBackStack() }, onDetalle = { id -> nav.navigate("detalle/$id/cocina") })
         }
 
+        composable(ARROZ) {
+            val vm: ArrozViewModel = viewModel(factory = fabrica { ArrozViewModel(repo) })
+            ArrozPantalla(vm, onAtras = { nav.popBackStack() })
+        }
+
         composable(
             DETALLE,
             arguments = listOf(
@@ -209,7 +219,7 @@ fun AppNav(app: PollosApp) {
             DetallePantalla(vm, origen, sesion, onAtras = { nav.popBackStack() })
         }
 
-        // ---- Caja y arqueo (cajera y propietaria) ----
+        // ---- Caja y arqueo (módulo "caja") ----
         composable(CAJA) {
             val vm: CajaViewModel = viewModel(factory = fabrica { CajaViewModel(repo) })
             CajaPantalla(

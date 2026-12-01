@@ -68,6 +68,17 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
         return llamar { it.registro(datos) }
     }
 
+    suspend fun rolesRegistro(servidor: String): Resultado<RolesDto> {
+        sesion.baseUrl = servidor
+        return llamar { it.rolesRegistro() }
+    }
+
+    /** Vuelve a pedir el usuario con sus roles y módulos: la propietaria pudo cambiarlos (SCRUM-49). */
+    suspend fun actualizarUsuario() {
+        val r = llamar { it.yo() }
+        if (r is Resultado.Ok && sesion.usuario != null) sesion.actualizar(r.dato)
+    }
+
     // ---------- Recuperar contraseña (SCRUM-39) ----------
     suspend fun recuperar(servidor: String, usuario: String): Resultado<RecuperarDto> {
         sesion.baseUrl = servidor
@@ -92,9 +103,12 @@ class Repositorio(private val red: Red, private val sesion: Sesion) {
     suspend fun pedidos(estado: String?) = llamar { it.pedidos(estado) }
     suspend fun pedido(id: Int) = llamar { it.pedido(id) }
     suspend fun entregar(id: Int) = llamar { it.entregar(id) }
+    suspend fun anular(id: Int) = llamar { it.anular(id) }
 
     // ---------- Cocina ----------
     suspend fun cola() = llamar { it.cola() }
+    suspend fun arroz() = llamar { it.arroz() }
+    suspend fun marcarArroz(agotado: Boolean) = llamar { it.marcarArroz(ArrozRequest(agotado)) }
     suspend fun iniciar(id: Int) = llamar { it.iniciar(id) }
     suspend fun listo(id: Int) = llamar { it.listo(id) }
 

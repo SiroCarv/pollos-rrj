@@ -18,7 +18,8 @@
         <tbody>
             @foreach ($dias as $fecha => $cantidades)
                 <tr>
-                    <td>{{ \Illuminate\Support\Carbon::parse($fecha)->format('d/m/Y') }}{{ $fecha === $hoy ? ' (hoy)' : '' }}</td>
+                    @php($texto = \Illuminate\Support\Carbon::parse($fecha)->format('d/m/Y') . ($fecha === $hoy ? ' (hoy)' : ''))
+                    <td>@if (auth()->user()->tieneRol(\App\Models\Rol::PROPIETARIA))<a href="{{ route('historial.index', ['desde' => $fecha, 'hasta' => $fecha]) }}" title="Ver los pedidos de este día">{{ $texto }}</a>@else{{ $texto }}@endif</td>
                     @foreach ($categorias as $c)
                         <td>{{ $cantidades[$c] }}</td>
                     @endforeach

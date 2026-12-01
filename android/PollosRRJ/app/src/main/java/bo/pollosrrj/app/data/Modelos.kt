@@ -13,6 +13,8 @@ data class UsuarioDto(
     @SerializedName("nombre_completo") val nombreCompleto: String,
     val usuario: String,
     val roles: List<String>,
+    /** Módulos a los que entra por sus roles (SCRUM-49): "pedidos", "cocina", "caja", "compras", "menu", "reportes". */
+    val modulos: List<String>? = null,
     /** Entró con una contraseña temporal: primero debe elegir una nueva (M29). */
     @SerializedName("debe_cambiar_password") val debeCambiarClave: Boolean = false,
 )
@@ -32,6 +34,9 @@ data class CambiarClaveRequest(
     val password: String,
     @SerializedName("password_confirmation") val confirmacion: String,
 )
+
+/** Roles que se pueden pedir al registrarse (los base menos propietaria y los que ella creó). */
+data class RolesDto(val roles: List<String>)
 
 /** SCRUM-38: solicitud de cuenta nueva; queda pendiente hasta que la propietaria la aprueba. */
 data class RegistroRequest(
@@ -68,8 +73,9 @@ data class ZonaDto(
 data class MenuDto(
     val platos: List<ProductoDto>,
     val extras: List<ProductoDto>,
-    @SerializedName("recargo_pura_papa") val recargoPuraPapa: Double,
-    @SerializedName("recargo_puro_arroz") val recargoPuroArroz: Double,
+    /** null: el recargo se eliminó del menú y la opción no se ofrece. */
+    @SerializedName("recargo_pura_papa") val recargoPuraPapa: Double?,
+    @SerializedName("recargo_puro_arroz") val recargoPuroArroz: Double?,
     val zonas: List<ZonaDto>,
     /** Billetes y monedas en centavos: 20000 = Bs 200, 50 = Bs 0,50. */
     val denominaciones: List<Int>,
@@ -171,6 +177,8 @@ data class PedidoDto(
     val detalles: List<DetalleDto>?,
     /** Hora en que cocina inició la preparación (null mientras el pedido sigue pendiente). */
     @SerializedName("hora_cocina_inicio") val horaCocinaInicio: String? = null,
+    /** Espera estimada que quedó en el pedido cuando se registró con el arroz agotado (SCRUM-34). */
+    @SerializedName("tiempo_espera_min") val tiempoEsperaMin: Int? = null,
 )
 
 /** denominacion en centavos: 5000 = Bs 50. */
@@ -181,7 +189,19 @@ data class PedidosDiaDto(
     val pedidos: List<PedidoDto>,
 )
 
-data class ColaDto(val pedidos: List<PedidoDto>)
+data class ColaDto(
+    val pedidos: List<PedidoDto>,
+    @SerializedName("arroz_agotado") val arrozAgotado: Boolean = false,
+    @SerializedName("espera_min") val esperaMin: Int? = null,
+)
+
+// ---------- Arroz agotado (SCRUM-34) ----------
+data class ArrozDto(
+    @SerializedName("arroz_agotado") val arrozAgotado: Boolean,
+    @SerializedName("espera_min") val esperaMin: Int?,
+)
+
+data class ArrozRequest(val agotado: Boolean)
 
 // ---------- Caja y arqueo ----------
 data class UltimoCierreDto(
@@ -235,4 +255,9 @@ data class CajaResultadoDto(
     val cerrada: Boolean = false,
     @SerializedName("cerrada_por") val cerradaPor: String? = null,
     @SerializedName("fecha_hora_cierre") val fechaHoraCierre: String? = null,
+    /** Verdadero si el efectivo y el QR cuadran. Sin eso no se puede cerrar (SCRUM-56). */
+    val cuadra: Boolean = false,
+    /** Solo la propietaria puede cerrar una caja que no cuadra, escribiendo el motivo. */
+    @SerializedName("puede_cerrar_sin_cuadrar") val puedeCerrarSinCuadrar: Boolean = false,
+    val observaciones: String? = null,
 )

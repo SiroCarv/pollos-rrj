@@ -15,8 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'rol'   => \App\Http\Middleware\ExigirRol::class,
+            'modulo' => \App\Http\Middleware\ExigirModulo::class,
             'token' => \App\Http\Middleware\AutenticarToken::class,
             'clave.vigente' => \App\Http\Middleware\ExigirClaveNueva::class,
+            'cuenta.vigente' => \App\Http\Middleware\ExigirCuentaVigente::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

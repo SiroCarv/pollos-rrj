@@ -40,6 +40,8 @@ class PedidoResource extends JsonResource
                 'denominacion' => (int) round((float) $b->denominacion * 100),
                 'cantidad'     => (int) $b->cantidad,
             ])->values()),
+            // Tiempo de espera que se le avisó al cliente (solo con arroz agotado, SCRUM-34).
+            'tiempo_espera_min' => $this->tiempo_espera_min,
             'fecha_trabajo'     => $this->fecha_trabajo?->toDateString(),
             'hora_pedido'       => $this->fecha_hora_pedido?->toIso8601String(),
             'hora_cocina_inicio' => $this->fecha_hora_cocina_inicio?->toIso8601String(),

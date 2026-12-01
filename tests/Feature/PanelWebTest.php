@@ -21,7 +21,7 @@ class PanelWebTest extends TestCase
 {
     use ConPedidos, RefreshDatabase;
 
-    private const RUTAS_PANEL = ['/usuarios', '/zonas', '/zonas/nueva'];
+    private const RUTAS_PANEL = ['/usuarios', '/menu', '/zonas/nueva', '/resumen', '/cajas', '/reportes/semanal', '/roles'];
 
     protected function setUp(): void
     {
@@ -54,39 +54,33 @@ class PanelWebTest extends TestCase
 
     public function test_la_pantalla_sin_permiso_solo_nombra_lo_que_existe(): void
     {
-        $this->comoWeb('caja1')->get('/zonas')->assertForbidden()
+        $this->comoWeb('caja1')->get('/menu')->assertForbidden()
             ->assertSee('No tiene permiso para esta sección')
-            ->assertSee('zonas de delivery')->assertSee('Sí puede abrir la caja');
+            ->assertSee('no incluye esta sección')->assertSee('Sí puede abrir la caja');
     }
 
     public function test_el_invitado_no_entra_a_ninguna_pantalla(): void
     {
-        foreach (['/panel', '/usuarios', '/zonas', '/zonas/nueva'] as $ruta) {
+        foreach (['/panel', '/usuarios', '/menu', '/zonas/nueva', '/resumen', '/cajas'] as $ruta) {
             $this->get($ruta)->assertRedirect('/login');
         }
     }
 
-    public function test_lo_del_sprint_5_todavia_no_existe(): void
+    public function test_la_web_no_toma_pedidos_ni_cocina(): void
     {
         $this->comoWeb('admin');
-        // Resumen del día, historiales, reporte semanal y gestión del menú son del Sprint 5.
-        foreach (['/resumen', '/historial', '/menu', '/cajas', '/reportes/semanal'] as $ruta) {
-            $this->get($ruta)->assertNotFound();
-        }
         // Los pedidos y la cocina se trabajan en la app, no en la web.
         foreach (['/pedidos', '/pedidos/nuevo/platos', '/cocina'] as $ruta) {
             $this->get($ruta)->assertNotFound();
         }
-        $this->assertFalse(Schema::hasColumn('pedido', 'tiempo_espera_min'));
-        $this->assertFalse(Schema::hasTable('rol_modulo'));
     }
 
-    public function test_el_panel_solo_ofrece_lo_que_ya_existe(): void
+    public function test_el_panel_ofrece_las_secciones_de_los_mockups(): void
     {
         $this->comoWeb('admin')->get('/panel')->assertOk()
-            ->assertSee('Caja')->assertSee('Zonas de delivery')->assertSee('Usuarios y roles')
-            ->assertDontSee('Próximamente')->assertDontSee('Historial')
-            ->assertDontSee('Menú y tarifas')->assertDontSee('Resumen del día')->assertDontSee('Reporte semanal');
+            ->assertSeeInOrder(['Resumen del día', 'Historial de pedidos', 'Caja', 'Historial de cajas', 'Platos más vendidos',
+                'Horas de mayor demanda', 'Reporte semanal', 'Menú y tarifas', 'Compras de bebidas', 'Usuarios y roles'])
+            ->assertDontSee('Próximamente');
     }
 
     // ---------- Usuarios y roles (SCRUM-37) ----------
@@ -174,7 +168,7 @@ class PanelWebTest extends TestCase
 
     public function test_la_lista_de_zonas_muestra_los_barrios_y_sus_tarifas(): void
     {
-        $this->comoWeb('admin')->get('/zonas')->assertOk()
+        $this->comoWeb('admin')->get('/menu')->assertOk()
             ->assertSee('Villa Sol 1')->assertSee('Viana')->assertSee('Bs 8')->assertSee('Jorori')->assertSee('Bs 10')
             ->assertSee('Nueva zona')->assertSee('Editar')->assertSee('Eliminar');
     }
@@ -190,13 +184,13 @@ class PanelWebTest extends TestCase
         $filas = fn (array $nombres) => array_map(fn ($n) => 'data-barrio="' . $n . '"', $nombres);
 
         // Sin tocar el botón, la tabla sale como se registraron las zonas.
-        $this->get('/zonas')->assertOk()->assertSeeInOrder($filas($registro), false)
+        $this->get('/menu')->assertOk()->assertSeeInOrder($filas($registro), false)
             ->assertSee('value="az">Ordenar A–Z', false)->assertSee('js/zonas.js', false);
-        $this->get('/zonas?orden=az')->assertSeeInOrder($filas($az), false)->assertSee('value="za">Ordenar Z–A', false);
-        $this->get('/zonas?orden=za')->assertSeeInOrder($filas(array_reverse($az)), false)->assertSee('value="az">Ordenar A–Z', false);
+        $this->get('/menu?orden=az')->assertSeeInOrder($filas($az), false)->assertSee('value="za">Ordenar Z–A', false);
+        $this->get('/menu?orden=za')->assertSeeInOrder($filas(array_reverse($az)), false)->assertSee('value="az">Ordenar A–Z', false);
         // Un valor desconocido no cambia el orden, y al buscar se conserva el elegido.
-        $this->get('/zonas?orden=xx')->assertSeeInOrder($filas($registro), false);
-        $this->get('/zonas?orden=za&buscar=villa')->assertSee('id="orden-zona" value="za"', false);
+        $this->get('/menu?orden=xx')->assertSeeInOrder($filas($registro), false);
+        $this->get('/menu?orden=za&buscar=villa')->assertSee('id="orden-zona" value="za"', false);
 
         // La aplicación móvil sigue mostrando los barrios en orden alfabético.
         $this->assertEquals($az, array_column($this->apiComo('caja1')->getJson('/api/menu')->json('zonas'), 'nombre'));
@@ -207,7 +201,7 @@ class PanelWebTest extends TestCase
         $this->comoWeb('admin');
         $oculta = fn (string $html, string $barrio) => (bool) preg_match('/data-barrio="' . preg_quote($barrio, '/') . '"\s+hidden/', $html);
 
-        $html = $this->get('/zonas?buscar=VILLA')->assertOk()->assertSee('value="VILLA"', false)->getContent();
+        $html = $this->get('/menu?buscar=VILLA')->assertOk()->assertSee('value="VILLA"', false)->getContent();
         foreach (['Villa Arturo', 'Villa Sol 1', 'Villa Sol 2'] as $barrio) {
             $this->assertFalse($oculta($html, $barrio), $barrio);
         }
@@ -216,20 +210,20 @@ class PanelWebTest extends TestCase
         }
         $this->assertStringContainsString('<tr id="sin-resultados"  hidden >', $html);
 
-        $html = $this->get('/zonas?buscar=zzz')->assertOk()->getContent();
+        $html = $this->get('/menu?buscar=zzz')->assertOk()->getContent();
         $this->assertTrue($oculta($html, 'Viana'));
         $this->assertStringNotContainsString('<tr id="sin-resultados"  hidden >', $html);
     }
 
     public function test_agregar_una_zona(): void
     {
-        $this->comoWeb('admin')->post('/zonas', ['nombre' => 'Los Pinos', 'tarifa_base' => 9, 'activo' => '1'])->assertRedirect('/zonas');
+        $this->comoWeb('admin')->post('/zonas', ['nombre' => 'Los Pinos', 'tarifa_base' => 9, 'activo' => '1'])->assertRedirect('/menu');
 
         $zona = ZonaDelivery::where('nombre', 'Los Pinos')->firstOrFail();
         $this->assertEquals(9, $zona->tarifa_base);
         $this->assertEquals(1, $zona->recargo_lluvia);
         $this->assertTrue($zona->activo);
-        $this->get('/zonas')->assertSee('Los Pinos');
+        $this->get('/menu')->assertSee('Los Pinos');
 
         // La app ya la ve al armar un pedido nuevo.
         $this->apiComo('caja1')->getJson('/api/menu')->assertOk()->assertJsonCount(7, 'zonas');
@@ -251,7 +245,7 @@ class PanelWebTest extends TestCase
         $antes = $this->apiComo('caja1')->pedidoDelMockup();          // 58 + 8 + 1 = 67
 
         $this->comoWeb('admin')->get("/zonas/{$viana->id}/editar")->assertOk()->assertSee('Viana');
-        $this->put("/zonas/{$viana->id}", ['nombre' => 'Viana', 'tarifa_base' => 12, 'recargo_lluvia' => 2, 'activo' => '1'])->assertRedirect('/zonas');
+        $this->put("/zonas/{$viana->id}", ['nombre' => 'Viana', 'tarifa_base' => 12, 'recargo_lluvia' => 2, 'activo' => '1'])->assertRedirect('/menu');
 
         $this->assertEquals(12, $viana->fresh()->tarifa_base);
         $this->apiComo('caja1');
@@ -267,7 +261,7 @@ class PanelWebTest extends TestCase
 
         // Sin marcar «Zona activa»: queda pausada y la app ya no la ofrece.
         $this->assertFalse($viana->fresh()->activo);
-        $this->get('/zonas')->assertSee('Pausada');
+        $this->get('/menu')->assertSee('Pausada');
         $this->apiComo('caja1')->getJson('/api/menu')->assertJsonCount(5, 'zonas');
         $this->postJson('/api/pedidos/calcular', ['platos' => [['producto_id' => $this->idProducto('Hamburguesa'), 'cantidad' => 1]], 'tipo_entrega' => 'delivery', 'zona_id' => $viana->id])
             ->assertStatus(422)->assertJsonValidationErrors('zona_id');
@@ -280,10 +274,10 @@ class PanelWebTest extends TestCase
 
         $this->comoWeb('admin')->get("/zonas/{$viana->id}/eliminar")->assertOk()
             ->assertSee('Viana (Bs 8)')->assertSee('Los pedidos anteriores conservan su tarifa y su historial.');
-        $this->delete("/zonas/{$viana->id}")->assertRedirect('/zonas');
+        $this->delete("/zonas/{$viana->id}")->assertRedirect('/menu');
 
         // Baja lógica: ya no aparece en la lista ni en la app, pero el pedido anterior sigue con su barrio y su tarifa.
-        $this->get('/zonas')->assertDontSee("/zonas/{$viana->id}/editar", false);   // ya no está en la tabla
+        $this->get('/menu')->assertDontSee("/zonas/{$viana->id}/editar", false);   // ya no está en la tabla
         $this->assertSoftDeleted('zona_delivery', ['id' => $viana->id, 'activo' => false]);   // se desactiva y no se borra
         $this->apiComo('caja1')->getJson('/api/menu')->assertJsonCount(5, 'zonas');
         $this->getJson("/api/pedidos/{$pedido->id}")->assertOk()->assertJsonPath('zona', 'Viana')->assertJsonPath('total', 67);

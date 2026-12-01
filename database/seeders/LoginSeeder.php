@@ -19,8 +19,9 @@ class LoginSeeder extends Seeder
     public function run(): void
     {
         $roles = [];
-        foreach (['Propietaria', 'Cajera', 'Cocina'] as $nombre) {
-            $roles[$nombre] = Rol::firstOrCreate(['nombre' => $nombre]);
+        foreach (Rol::BASE as $nombre => $modulos) {
+            $roles[$nombre] = Rol::updateOrCreate(['nombre' => $nombre], ['es_base' => true]);
+            $roles[$nombre]->guardarModulos($modulos);
         }
 
         $usuarios = [
@@ -37,6 +38,7 @@ class LoginSeeder extends Seeder
                     'password'        => Hash::make(self::CLAVE_DEMO),
                     'activo'          => true,
                     'estado'          => Usuario::ACTIVO,
+                    'eliminado_en'    => null,
                 ]
             );
             $usuario->roles()->sync(collect($rolesUsuario)->map(fn ($r) => $roles[$r]->id)->all());

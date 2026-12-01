@@ -3,7 +3,7 @@
 @section('titulo', $existe ? 'Editar zona de delivery' : 'Nueva zona de delivery')
 @section('web')
 @include('partials.cabecera', ['titulo' => $existe ? 'Editar zona de delivery' : 'Nueva zona de delivery', 'dibujo' => 'moto'])
-<a class="enlace-volver" href="{{ route('zonas.index') }}">&lsaquo; Volver a zonas de delivery</a>
+<a class="enlace-volver" href="{{ route('menu.index') }}">&lsaquo; Volver a menú y tarifas</a>
 
 <form class="tarjeta tarjeta--angosta" method="POST" action="{{ $existe ? route('zonas.actualizar', $zona) : route('zonas.guardar') }}" novalidate>
     @csrf
@@ -21,7 +21,7 @@
     <label class="campo-etq">Recargo por lluvia (Bs)
         <input class="campo" type="number" name="recargo_lluvia" min="0" step="0.5" inputmode="decimal" value="{{ old('recargo_lluvia', dinero($zona->recargo_lluvia ?? 1)) }}">
     </label>
-    <p class="ayuda">Se suma a la tarifa cuando la cajera activa «Lluvia» (normalmente Bs 1 o Bs 2).</p>
+    <p class="ayuda">Se suma a la tarifa cuando la cajera activa «Lluvia».</p>
 
     <label class="campo-check">
         <input type="checkbox" name="activo" value="1" {{ old('activo', $existe ? $zona->activo : true) ? 'checked' : '' }}>
@@ -29,7 +29,7 @@
     </label>
 
     <div class="botones">
-        <a class="boton boton--claro" href="{{ route('zonas.index') }}">Cancelar</a>
+        <a class="boton boton--claro" href="{{ route('menu.index') }}">Cancelar</a>
         <button class="boton" type="submit">Guardar zona</button>
     </div>
 </form>

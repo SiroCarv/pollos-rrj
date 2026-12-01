@@ -124,7 +124,7 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** Cierra la caja de demostración; en una de ellas faltan Bs 5 para que se vea el aviso. */
+    /** Cierra la caja de demostración; en una faltan Bs 5: la cierra la propietaria escribiendo el motivo. */
     private function cerrar(ArqueoCaja $caja, Usuario $cajera, Carbon $fecha, int $dia): void
     {
         $servicio = app(Caja::class);
@@ -136,7 +136,9 @@ class DemoSeeder extends Seeder
             $conteo[$d] = intdiv($contado, $d);
             $contado %= $d;
         }
-        $servicio->cerrar($caja, $cajera, $conteo, $m['ingresos_qr']);
+        $falta = $dia === 2;
+        $quien = $falta ? Usuario::where('usuario', 'admin')->firstOrFail() : $cajera;
+        $servicio->cerrar($caja, $quien, $conteo, $m['ingresos_qr'], $falta ? 'Faltaron Bs 5 al contar (dato de demostración).' : null);
 
         $cierre = $fecha->copy()->setTime(23, 58);
         $caja->refresh()->update(['fecha_hora_cierre' => $cierre->isFuture() ? now() : $cierre]);

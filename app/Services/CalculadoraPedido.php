@@ -21,10 +21,15 @@ class CalculadoraPedido
     /** Los dos recargos se guardan como productos, pero no se venden sueltos. */
     public const RECARGOS = [self::PURA_PAPA, self::PURO_ARROZ];
 
-    /** Precio de un recargo (Bs 1 si todavía no está cargado). */
-    public static function recargo(string $nombre): float
+    /** Precio de un recargo; null si se eliminó del menú (ya no se ofrece). Bs 1 si todavía no está cargado. */
+    public static function recargo(string $nombre): ?float
     {
-        return (float) (Producto::where('nombre', $nombre)->value('precio') ?? 1);
+        $precio = Producto::where('nombre', $nombre)->value('precio');
+        if ($precio !== null) {
+            return (float) $precio;
+        }
+
+        return Producto::onlyTrashed()->where('nombre', $nombre)->exists() ? null : 1.0;
     }
 
     public function calcular(array $entrada): array
@@ -33,8 +38,9 @@ class CalculadoraPedido
         $extras = $this->agrupar($entrada['extras'] ?? []);
 
         $productos = Producto::with('categoria')->whereIn('id', array_merge(array_keys($platos), array_keys($extras)))->get()->keyBy('id');
-        $recargoPapa = self::recargo(self::PURA_PAPA);
-        $recargoArroz = self::recargo(self::PURO_ARROZ);
+        // Un recargo eliminado se rechaza antes de llegar aquí (PedidoController).
+        $recargoPapa = self::recargo(self::PURA_PAPA) ?? 0;
+        $recargoArroz = self::recargo(self::PURO_ARROZ) ?? 0;
 
         $lineas = [];
         $platosSubtotal = 0.0;

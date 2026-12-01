@@ -101,7 +101,8 @@ class Caja
     {
         $efectivo = $qr = $deliveryQr = 0;
 
-        foreach ($caja->pedidos()->where('pagado', true)->get() as $p) {
+        // Los pedidos anulados no suman: ese dinero se devolvió al cliente (SCRUM-46).
+        foreach ($caja->pedidos()->vendidos()->get() as $p) {
             $total = $this->centavos($p->total);
             $moto = $this->centavos($p->costo_delivery);
 
@@ -149,7 +150,16 @@ class Caja
         ];
     }
 
-    /** Cierra la caja y guarda el arqueo con las ventas que tiene en ese momento. */
+    /** Verdadero si el efectivo y el QR cuadran los dos, sin ninguna diferencia. */
+    public static function cuadra(array $arqueo): bool
+    {
+        return $arqueo['resultado_efectivo'] === 'cuadra' && $arqueo['resultado_qr'] === 'cuadra';
+    }
+
+    /**
+     * Cierra la caja y guarda el arqueo con las ventas que tiene en ese momento (SCRUM-56).
+     * Solo se cierra si cuadra. Si no cuadra, únicamente la propietaria puede cerrarla, escribiendo el motivo.
+     */
     public function cerrar(ArqueoCaja $caja, Usuario $usuario, array $conteo, float $qrEnCuenta, ?string $observaciones = null): array
     {
         return self::conCandado(function () use ($caja, $usuario, $conteo, $qrEnCuenta, $observaciones) {
@@ -159,6 +169,16 @@ class Caja
             }
 
             $r = $this->arqueo($caja, $conteo, $qrEnCuenta);
+            $observaciones = trim((string) $observaciones) ?: null;
+
+            if (! self::cuadra($r)) {
+                if (! $usuario->tieneRol('Propietaria')) {
+                    throw ValidationException::withMessages(['conteo' => 'La caja no cuadra. Vuelva a contar el efectivo y revise el QR; si sigue sin cuadrar, solo la propietaria puede cerrarla.']);
+                }
+                if ($observaciones === null) {
+                    throw ValidationException::withMessages(['observaciones' => 'La caja no cuadra. Para cerrarla escriba el motivo.']);
+                }
+            }
 
             DB::transaction(function () use ($caja, $usuario, $conteo, $observaciones, $r) {
                 $caja->update([
@@ -206,6 +226,7 @@ class Caja
             'cerrada'           => $caja->estado === ArqueoCaja::CERRADA,
             'cerrada_por'       => $caja->usuarioCierre?->nombre_completo,
             'fecha_hora_cierre' => $caja->fecha_hora_cierre?->toIso8601String(),
+            'observaciones'     => $caja->observaciones,
         ];
     }
 

@@ -18,7 +18,7 @@ class RegistroController extends Controller
             return redirect()->route('panel');
         }
 
-        return view('auth.registro', ['roles' => RegistroUsuario::ROLES_OFRECIDOS]);
+        return view('auth.registro', ['roles' => RegistroUsuario::rolesOfrecidos()]);
     }
 
     public function guardar(Request $request, RegistroUsuario $registro): RedirectResponse

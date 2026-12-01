@@ -344,7 +344,7 @@ fun TarjetaOpcion(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (imagen != null) Dibujo(imagen, tamanoImagen)
-            Text(titulo, color = Tinta, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+            Text(titulo, color = Tinta, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
             if (detalle != null) Text(detalle, color = Tinta, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
         }
         if (marca != null) {
@@ -431,16 +431,22 @@ fun colorEstado(estado: String): Color = when (estado) {
 
 /** M31: sin una caja abierta no se registran ventas. */
 @Composable
-fun DialogoCajaCerrada(onSi: () -> Unit, onNo: () -> Unit) {
+fun DialogoCajaCerrada(puedeAbrir: Boolean, onSi: () -> Unit, onNo: () -> Unit) {
     Dialog(onDismissRequest = onNo) {
         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Papel)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Ilustrado(R.drawable.ilu_luna, tamano = 88.dp)
                 Text("Caja cerrada", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("No hay una caja abierta, así que la venta no se registra.")
-                Text("¿Quiere ir a abrir la caja?")
-                Boton(onClick = onSi, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sí, ir a la apertura de caja") }
-                BotonClaro(onClick = onNo, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("No") }
+                if (puedeAbrir) {
+                    Text("¿Quiere ir a abrir la caja?")
+                    Boton(onClick = onSi, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Sí, ir a la apertura de caja") }
+                    BotonClaro(onClick = onNo, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("No") }
+                } else {
+                    // Un rol con pedidos pero sin el módulo de caja (SCRUM-49).
+                    Text("Pida que abran la caja para registrar ventas.")
+                    Boton(onClick = onNo, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Entendido") }
+                }
             }
         }
     }
