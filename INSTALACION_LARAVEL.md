@@ -1,124 +1,19 @@
-# Login de Pollos RR&J en Laravel · guía paso a paso
+# Instalación de Pollos RR&J (panel web y API en Laravel)
 
-Estos archivos se copian encima de un proyecto Laravel nuevo (11, 12 o superior). Usan las tablas `usuario`, `rol` y `usuario_rol` de tu modelo relacional y el mismo diseño del login que ya viste.
+Esta guía explica cómo instalar el sistema desde el repositorio. La app Android tiene su propia guía en [android/PollosRRJ/README.md](android/PollosRRJ/README.md).
 
-## 1. Crear el proyecto Laravel (sin kit de inicio)
+## Requisitos
 
-En la terminal de Laragon (botón *Terminal*):
+- PHP 8.3 o superior
+- Composer
+- MySQL
+- Git
 
-```
-cd C:\laragon\www
-laravel new pollosrrj
-```
+En Windows, Laragon sirve para tener PHP y MySQL. Para las pruebas automáticas, PHP necesita además la extensión `pdo_sqlite`.
 
-Cuando pregunte:
-- *Starter kit*: **None** (ninguno). Si eliges Breeze, Jetstream o laravel/ui, traen su propio login y chocan con este.
-- *Testing framework*: PHPUnit (o Pest, funciona igual).
-- *Database*: MySQL.
+## 1. Descargar el proyecto
 
-Si no tienes el instalador `laravel`: `composer create-project laravel/laravel pollosrrj`.
-
-Comprueba la versión: `cd pollosrrj` y luego `php artisan --version` (debe ser 11 o mayor).
-
-## 2. Copiar los archivos
-
-Copia el contenido de la carpeta `overlay` dentro de `C:\laragon\www\pollosrrj\`, aceptando mezclar carpetas y **reemplazar** `routes/web.php`:
-
-```
-app/Http/Controllers/Auth/LoginController.php
-app/Http/Controllers/PanelController.php
-app/Models/Usuario.php
-app/Models/Rol.php
-database/migrations/2026_10_15_000000_create_tablas_login.php
-database/seeders/LoginSeeder.php
-resources/views/auth/login.blade.php
-resources/views/panel.blade.php
-routes/web.php
-public/css/login.css   public/css/estilos.css
-public/js/login.js     public/img/logo.svg
-tests/Feature/LoginTest.php
-```
-
-Borra `tests/Feature/ExampleTest.php` (viene de fábrica y espera que `/` responda 200; ahora `/` redirige).
-
-## 3. Configurar `.env`
-
-Abre el archivo `.env` y deja estas líneas (cambia o agrega las que falten):
-
-```
-APP_NAME="Pollos RR&J"
-APP_URL=http://pollosrrj.test
-
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=pollos_rrj
-DB_USERNAME=root
-DB_PASSWORD=
-
-AUTH_MODEL=App\Models\Usuario
-SESSION_LIFETIME=30
-```
-
-- `AUTH_MODEL` le dice a Laravel que el usuario del sistema es el modelo `Usuario` (tabla `usuario`), no el `User` de fábrica.
-- `SESSION_LIFETIME=30` cierra la sesión tras 30 minutos sin actividad.
-
-Haz **los mismos cambios en `.env.example`** (sin contraseñas reales). Ese archivo sí se sube a GitHub y es el que usará tu compañero.
-
-Si tu `config/auth.php` no tiene `env('AUTH_MODEL', ...)` en la sección `providers.users.model`, cambia esa línea a `'model' => App\Models\Usuario::class,`.
-
-## 4. Preparar la base de datos
-
-1. En phpMyAdmin, si ya existe `pollos_rrj` con las 3 tablas que importaste con el SQL anterior, **elimina esa base** (pestaña *Operaciones → Eliminar la base de datos*) y créala vacía con cotejamiento `utf8mb4_unicode_ci`. Ahora las tablas las crea Laravel con la migración.
-2. En la carpeta del proyecto:
-   ```
-   php artisan migrate
-   php artisan db:seed --class=LoginSeeder
-   ```
-   Eso crea las tablas `rol`, `usuario` y `usuario_rol` y los 3 usuarios de prueba (contraseña `Rrj2026*`).
-3. Para que tu compañero pueda usar solo `migrate --seed`, abre `database/seeders/DatabaseSeeder.php` y deja el método así:
-   ```php
-   public function run(): void
-   {
-       $this->call(LoginSeeder::class);
-   }
-   ```
-
-## 5. Probarlo
-
-Primero las pruebas automáticas:
-
-```
-php artisan test --filter=LoginTest
-```
-
-Deben salir **13 pruebas en verde** (acceso por rol, clave errónea, usuario inexistente, inyección SQL, cuenta inactiva, usuario sin rol, bloqueo tras 5 intentos, hash de contraseñas, cierre de sesión).
-
-Luego en el navegador:
-- Con Laragon iniciado, abre `http://pollosrrj.test` (Laragon crea ese dominio solo; si no responde, menú Laragon → *Apache → Reload*).
-- O bien: `php artisan serve` y abre `http://127.0.0.1:8000`.
-
-Usuarios: `admin`, `caja1` y `cocina1`, contraseña `Rrj2026*`.
-
-## 6. Subir a GitHub
-
-El proyecto Laravel ya trae su `.gitignore` (excluye `vendor/` y `.env`).
-
-```
-cd C:\laragon\www\pollosrrj
-git init
-git add .
-git commit -m "Login del sistema Pollos RR&J en Laravel"
-git branch -M main
-git remote add origin https://github.com/SiroCarv/pollos-rrj.git
-git push -u origin main
-```
-
-Si usaste la versión en PHP puro en ese mismo repositorio, súbela a otra rama o a otro repositorio para no mezclarlas.
-
-## 7. Tu compañero
-
-Con Laragon, Git y Composer instalados, tras aceptar la invitación al repositorio:
+En la terminal de Laragon:
 
 ```
 cd C:\laragon\www
@@ -129,69 +24,88 @@ copy .env.example .env
 php artisan key:generate
 ```
 
-Luego:
-1. En phpMyAdmin crea la base vacía `pollos_rrj` (`utf8mb4_unicode_ci`).
-2. Si su MySQL tiene contraseña, la pone en su `.env` (`DB_PASSWORD`). El `.env` nunca se sube.
-3. `php artisan migrate --seed`
-4. `php artisan test --filter=LoginTest` (debe dar 13 en verde)
-5. Abre `http://pollosrrj.test`.
+En Linux o macOS use `cp` en lugar de `copy`.
 
-Con esto tiene las mismas tablas y los mismos usuarios que tú, sin importar archivos SQL. Cuando uno de los dos agregue tablas, crea una migración (`php artisan make:migration ...`), la sube y el otro hace `git pull` y `php artisan migrate`.
+## 2. Configurar la base de datos
 
-## Si algo falla
+1. Cree una base de datos vacía llamada `pollos_rrj`, con cotejamiento `utf8mb4_unicode_ci`.
+2. Si su MySQL tiene contraseña, escríbala en `.env` (`DB_PASSWORD`). El archivo `.env` no se sube al repositorio.
+3. Si quiere recuperar la contraseña de la propietaria por correo, escriba antes en `.env` la línea `PROPIETARIA_CORREO=su_correo`.
+4. Cree las tablas y los datos iniciales (usuarios de prueba, menú y tarifas de delivery):
 
-| Mensaje | Causa y solución |
+```
+php artisan migrate --seed
+```
+
+## 3. Ejecutar
+
+```
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Abra `http://127.0.0.1:8000` en el navegador. Con Laragon también se puede usar `http://pollosrrj.test`.
+
+## Usuarios de prueba
+
+| Usuario | Roles |
 |---|---|
-| `Base table or view not found: sessions` | Falta migrar: `php artisan migrate`. |
-| `419 Page Expired` | Cache de configuración vieja: `php artisan config:clear`. Confirma que existe la tabla `sessions`, o pon `SESSION_DRIVER=file` en `.env`. |
-| Entra pero dice "usuario o contraseña incorrectos" con la clave correcta | No se ejecutó el seeder, o `AUTH_MODEL` no se aplicó: `php artisan config:clear` y revisa el `.env`. |
-| `Class "App\Models\Usuario" not found` | El archivo no está en `app/Models/Usuario.php`. |
-| `could not find driver` en las pruebas | Activa `pdo_sqlite` en Laragon (menú PHP → Extensiones). |
-| El bloqueo no se quita | Espera 15 minutos o ejecuta `php artisan cache:clear`. |
+| `admin` | Propietaria, Cajera y Cocina |
+| `caja1` | Cajera |
+| `cocina1` | Cocina |
 
-## Qué hace cada pieza
+Su contraseña no se escribe en esta guía: la define `database/seeders/LoginSeeder.php`. Cámbiela antes de usar el sistema fuera de su equipo.
 
-| Pieza | Función |
-|---|---|
-| `LoginController` | Valida, controla intentos (`RateLimiter`), verifica con `Hash::check`, revisa cuenta activa y rol, regenera la sesión |
-| `PanelController` | Muestra los módulos que corresponden a los roles del usuario |
-| `Usuario` / `Rol` | Modelos Eloquent sobre `usuario`, `rol` y `usuario_rol` |
-| Migración y `LoginSeeder` | Crean las tablas y los datos de prueba, iguales para todo el equipo |
-| `@csrf` en los formularios | Protección CSRF de Laravel |
+Importante: `php artisan db:seed` y `php artisan migrate --seed` vuelven a poner a estos tres usuarios la contraseña de prueba. No los ejecute en un servidor donde ya se cambiaron las contraseñas.
 
-## Sprints 1 a 4 (panel web + API para la app Kotlin)
+## Pruebas automáticas
 
-Laravel tiene **dos partes separadas**:
+```
+php artisan test
+```
 
-- **Panel web** (Blade + sesión): `/login`, `/registro` (crear usuario), `/recuperar` (olvidé mi contraseña), `/panel`, `/caja` (apertura; cajera y propietaria) y, solo para la propietaria, `/reportes/platos`, `/reportes/horas`, `/zonas`, `/compras` y `/usuarios`.
-- **API JSON** (token Bearer, sin vistas) que consume la app Kotlin: `/api/login`, `/api/registro`, `/api/recuperar`, `/api/menu`, `/api/pedidos`, `/api/cocina`, `/api/caja`. La cajera y la cocina trabajan desde la app.
+La versión 1.0.0 tiene 156 pruebas y todas pasan. Usan una base temporal en memoria, no la base `pollos_rrj`.
 
-Si ya tenías el sistema instalado, ejecuta en la carpeta `pollosrrj`:
+## Actualizar una instalación
 
-```bash
-composer dump-autoload                   # carga app/helpers.php
-php artisan migrate                      # agrega las tablas y columnas del Sprint 4 sin borrar datos
+Respalde la base de datos y luego ejecute:
+
+```
+git pull
+composer install
+php artisan migrate
 php artisan config:clear
-php artisan test                         # 99 pruebas
 ```
 
-Para empezar de cero (**borra los datos**):
+`migrate` agrega las tablas y columnas nuevas sin borrar los datos.
 
-```bash
-php artisan migrate:fresh --seed         # menú, tarifas y usuarios de prueba
-php artisan db:seed --class=DemoSeeder   # opcional: pedidos, cajas y compras de demostración
+## Datos de demostración (opcional)
+
+Solo para un equipo de pruebas. El primer comando **borra todos los datos**.
+
+```
+php artisan migrate:fresh --seed
+php artisan db:seed --class=DemoSeeder
 ```
 
-Usuarios de prueba (clave `Rrj2026*`): `admin` (propietaria, con los tres roles), `caja1` (cajera) y `cocina1` (cocina).
+`DemoSeeder` agrega pedidos, cajas y compras de ejemplo. No lo ejecute en un servidor con datos reales.
 
-### Correo para recuperar la contraseña
+## Qué incluye
 
-Se ingresa con usuario y contraseña; el correo solo sirve para recuperar la contraseña. «Crear usuario» lo pide a cada persona; si alguien lo escribió mal, la propietaria lo corrige en «Usuarios y roles». El de la propietaria se guarda al crear su cuenta: antes de `migrate --seed`, escríbelo en `.env` como `PROPIETARIA_CORREO=...`.
+El sistema cubre las historias de los Sprints 1 a 5.
 
-Mientras `MAIL_MAILER=log`, el correo no se envía: queda escrito en `storage/logs/laravel.log`. Para enviarlo de verdad con Gmail:
+- **Panel web** (Blade y sesión): acceso, creación de cuentas y recuperación de contraseña, apertura e historial de cajas, resumen del día, reportes, historial de pedidos, compras de bebidas, menú y zonas de delivery, usuarios y roles.
+- **API JSON** (token Bearer) para la app Android: pedidos, cobro, cocina, arroz agotado, caja y arqueo. Las rutas están en `routes/api.php`.
 
-1. En tu cuenta de Google activa la verificación en dos pasos y crea una **contraseña de aplicación**.
-2. En `.env` (nunca en `.env.example`) pon:
+Qué secciones ve cada persona depende de los módulos de sus roles, que se definen en «Usuarios y roles».
+
+## Correo para recuperar la contraseña
+
+Se ingresa con usuario y contraseña; el correo solo sirve para recuperarla. Si la cuenta de la propietaria se creó sin correo, entre como propietaria a **Usuarios y roles → Mi correo para recuperar la contraseña**.
+
+Con `MAIL_MAILER=log` no se envía ningún correo: el enlace queda escrito en `storage/logs/laravel.log`. Para enviarlo con Gmail:
+
+1. En su cuenta de Google active la verificación en dos pasos y cree una **contraseña de aplicación**.
+2. En `.env` (nunca en `.env.example`) ponga:
    ```
    MAIL_MAILER=smtp
    MAIL_HOST=smtp.gmail.com
@@ -200,22 +114,27 @@ Mientras `MAIL_MAILER=log`, el correo no se envía: queda escrito en `storage/lo
    MAIL_PASSWORD=las16letras_sin_espacios
    MAIL_FROM_ADDRESS="tu_correo@gmail.com"
    ```
-3. `php artisan config:clear`
-4. Si la cuenta de la propietaria ya estaba creada sin correo, entra como propietaria a **Usuarios y roles → Mi correo para recuperar la contraseña** y regístralo.
+3. Ejecute `php artisan config:clear`.
 
-El enlace se arma con `APP_URL`. Con `http://pollosrrj.test` solo abre en la computadora; desde el celular funcionará cuando el sistema esté publicado en el servidor privado y `APP_URL` tenga su dirección (`https://IP-del-servidor`).
+El enlace del correo se arma con `APP_URL`, así que debe tener la dirección desde la que se abrirá el sistema.
 
-### Dibujos y fotos
+## Dibujos y fotos
 
-Los dibujos de las pantallas están en `public/img/ilustraciones`. Para usar una foto propia, cópiala en `public/img/fotos` con el nombre indicado en `public/img/fotos/LEEME.txt`.
+Los dibujos de las pantallas web están en `public/img/ilustraciones`. Para usar una foto propia, cópiela en `public/img/fotos` con el nombre indicado en `public/img/fotos/LEEME.txt`.
 
-Alcance: las historias de los Sprints 1 a 4 y, del Sprint 5, los billetes y monedas que entrega el cliente (SCRUM-48), las zonas en orden alfabético con búsqueda (SCRUM-50) y las imágenes de los productos (SCRUM-51). También el plato con puro arroz (+Bs 1). El resto del Sprint 5 (historial de cajas, reporte semanal, anulaciones, crear roles, etc.) todavía no está.
+## Probar la app Android
 
-Para probar la app Kotlin con el emulador, el servidor debe escuchar en todas las interfaces:
+El servidor debe estar en marcha con `php artisan serve --host=0.0.0.0 --port=8000`.
 
-```bash
-php artisan serve --host=0.0.0.0 --port=8000
-# En el emulador de Android Studio, el PC se ve como http://10.0.2.2:8000/api/
-```
+- En el emulador de Android Studio, la computadora es `http://10.0.2.2:8000`.
+- En un celular de la misma red Wi-Fi, use la IP de la computadora (`ipconfig`): `http://IP-DE-LA-PC:8000`.
 
-Si se usa Laragon (`pollosrrj.test`), el emulador no resuelve ese nombre: usar la IP del PC en la red (`ipconfig`) o `php artisan serve`.
+## Si algo falla
+
+| Problema | Solución |
+|---|---|
+| `Base table or view not found: sessions` | Falta migrar: `php artisan migrate`. |
+| `419 Page Expired` | Ejecute `php artisan config:clear` y revise que exista la tabla `sessions`. |
+| Dice que el usuario o la contraseña son incorrectos | Compruebe que se ejecutó `migrate --seed` y que `.env` tiene `AUTH_MODEL=App\Models\Usuario`. Luego `php artisan config:clear`. |
+| `could not find driver` en las pruebas | Active `pdo_sqlite` (en Laragon: menú PHP → Extensiones). |
+| Cuenta bloqueada por varios intentos fallidos | Espere 15 minutos. `php artisan cache:clear` también la desbloquea, pero borra el aviso de arroz agotado. |
