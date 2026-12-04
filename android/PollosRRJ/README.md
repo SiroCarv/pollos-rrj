@@ -11,7 +11,7 @@ El panel web de Laravel (usuarios y roles, aprobación de cuentas, zonas de deli
 1. Android Studio → File → Open → carpeta `PollosRRJ`. Esperar el *Gradle sync*. Si Android Studio ofrece actualizar el plugin de Android Gradle, aceptar.
 2. Levantar Laravel: `php artisan serve --host=0.0.0.0 --port=8000` (antes, `php artisan migrate`; para empezar de cero, `php artisan migrate:fresh --seed`).
 3. Ejecutar la app en el emulador. En el login, el servidor por defecto es `http://10.0.2.2:8000` (así el emulador ve el PC).
-4. Usuarios de prueba (clave `Rrj2026*`): `admin` (propietaria), `caja1` (cajera), `cocina1` (cocina).
+4. Usuarios de prueba: `admin` (propietaria), `caja1` (cajera) y `cocina1` (cocina). Su contraseña la define `database/seeders/LoginSeeder.php`.
 
 En un celular real: conectar al mismo Wi-Fi que el PC y escribir en "Servidor" `http://IP-DEL-PC:8000`. El campo "Servidor" aparece al mantener presionado el título "Pollos RR&J" de la pantalla de ingreso.
 
